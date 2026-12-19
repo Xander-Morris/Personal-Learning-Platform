@@ -1,0 +1,12 @@
+# Local settings and secrets
+application-local.properties
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

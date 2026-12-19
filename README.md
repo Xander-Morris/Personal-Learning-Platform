@@ -7,4 +7,51 @@ The application processes these materials and helps you learn the underlying con
 # Tech Stack
 
 Backend: Java + Spring Boot
-Frontend: React + Vite + TypeScript + TailwindCSS
+Frontend: React + Vite + TypeScript + TanStackQuery + TailwindCSS  
+Database: PostgreSQL
+
+# Getting Started
+
+You need Java 27, Node 22.12 or newer, and PostgreSQL running on port 5432. Run these commands in PowerShell from the project folder.
+
+**First time only:**
+
+```powershell
+# Creates the databases. Asks for your PostgreSQL admin password.
+powershell -ExecutionPolicy Bypass -File scripts/setup-database.ps1
+
+cd frontend
+npm install
+```
+
+**Start the backend** (http://localhost:8080):
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+**Start the frontend** in a second terminal, then open http://localhost:5173:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+The page shows whether the backend and database are connected.
+
+# Tests
+
+```powershell
+cd backend
+.\mvnw.cmd test    # needs PostgreSQL running
+```
+
+```powershell
+cd frontend
+npm test
+```
+
+# Database Changes
+
+Add SQL files such as `V1__create_documents.sql` to `backend/src/main/resources/db/migration`. They run automatically when the backend starts. Don't edit a file once it has run; add a new one instead.
