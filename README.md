@@ -55,3 +55,14 @@ npm test
 # Database Changes
 
 Add SQL files such as `V1__create_documents.sql` to `backend/src/main/resources/db/migration`. They run automatically when the backend starts. Don't edit a file once it has run; add a new one instead.
+
+# System Ideas
+
+- Document processing: Asynchronous ingestion pipeline with job queues.
+- Storage: PostgreSQL for structured information, object storage for documents.
+- Search: Full-text search combined with vector similarity search.
+- Knowledge representation: Graph-based relationships between concepts.
+- Scheduling: Implement your own spaced-repetition algorithm.
+- AI: Retrieval-augmented generation with source attribution.
+- Evaluation: Measure generated question quality, retrieval accuracy, and answer correctness.
+- Automatically detecting prerequisite relationships.
