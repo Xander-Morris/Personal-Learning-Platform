@@ -1,1 +1,39 @@
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif;
+  --color-ink: #1d2b53;
+  --color-ink-soft: #55608a;
+  --color-page: #f3f6fc;
+  --color-line: #8390b5;
+  --color-marker: #ffe45c;
+  --color-danger: #b3203a;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ink;
+  }
+
+  button {
+    @apply cursor-pointer disabled:cursor-default disabled:opacity-60;
+  }
+}
+
+@layer components {
+  .button {
+    @apply rounded bg-ink px-5 py-2.5 font-semibold text-white hover:bg-ink/90;
+  }
+
+  .link {
+    @apply font-medium text-ink underline underline-offset-4 hover:decoration-2;
+  }
+
+  .field {
+    @apply mt-1.5 block w-full rounded border border-line bg-white px-3 py-2.5 aria-invalid:border-danger;
+  }
+}

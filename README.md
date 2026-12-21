@@ -38,7 +38,9 @@ cd frontend
 npm run dev
 ```
 
-The page shows whether the backend and database are connected.
+Create an account on the page to sign in.
+
+The backend uses the local database by default. To use another one, set `DATABASE_URL` in `backend/.env`, in either the `postgres://user:password@host/db` or `jdbc:postgresql://` form. Tests always use the local `learning_platform_test` database.
 
 # Tests
 
@@ -54,7 +56,7 @@ npm test
 
 # Database Changes
 
-Add SQL files such as `V1__create_documents.sql` to `backend/src/main/resources/db/migration`. They run automatically when the backend starts. Don't edit a file once it has run; add a new one instead.
+Add SQL files such as `V2__create_documents.sql` to `backend/src/main/resources/db/migration`. They run automatically when the backend starts. Don't edit a file once it has run; add a new one instead.
 
 # System Ideas
 
