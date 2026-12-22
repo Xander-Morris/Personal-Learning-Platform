@@ -49,24 +49,24 @@ class AssignmentLinker {
     record Work(String title, String html, Set<UUID> modules) {}
 
     /** A file or page, with the topics it teaches. */
-    record Material(String url, String title, Set<UUID> modules, List<Topic> topics) {}
+    record Teaching(String url, String title, Set<UUID> modules, List<Topic> topics) {}
 
     private final LocalModel model;
 
     /** The first rule that finds something wins. */
-    List<UUID> link(Work work, List<Material> materials) {
+    List<UUID> link(Work work, List<Teaching> materials) {
         if (NOT_ABOUT_THE_SUBJECT.test(work.title())) {
             return List.of();
         }
-        List<Material> teaching = materials.stream().filter(material -> !material.topics().isEmpty()).toList();
+        List<Teaching> teaching = materials.stream().filter(material -> !material.topics().isEmpty()).toList();
         Set<String> links = links(work.html());
         Set<String> sections = found(SECTION, work.title());
-        List<Predicate<Material>> rules = List.of(
+        List<Predicate<Teaching>> rules = List.of(
                 material -> found(CANVAS_ITEM, material.url()).stream().anyMatch(links::contains),
                 material -> found(SECTION, material.title()).stream().anyMatch(sections::contains),
                 material -> material.modules().stream().anyMatch(work.modules()::contains));
-        for (Predicate<Material> rule : rules) {
-            List<Material> matching = teaching.stream().filter(rule).toList();
+        for (Predicate<Teaching> rule : rules) {
+            List<Teaching> matching = teaching.stream().filter(rule).toList();
             if (!matching.isEmpty()) {
                 return best(matching, teaching);
             }
@@ -75,7 +75,7 @@ class AssignmentLinker {
     }
 
     /** Topics that most of the matching material is about, and little else is. */
-    private static List<UUID> best(List<Material> matching, List<Material> all) {
+    private static List<UUID> best(List<Teaching> matching, List<Teaching> all) {
         Map<Topic, Integer> inMatching = count(matching);
         Map<Topic, Integer> inAll = count(all);
         // The total less the matches is what a topic has elsewhere. Equal matches leave only the total to compare.
@@ -85,13 +85,13 @@ class AssignmentLinker {
                 .limit(MAX_TOPICS).map(Topic::id).toList();
     }
 
-    private static Map<Topic, Integer> count(List<Material> materials) {
+    private static Map<Topic, Integer> count(List<Teaching> materials) {
         Map<Topic, Integer> counts = new HashMap<>();
         materials.forEach(material -> material.topics().forEach(topic -> counts.merge(topic, 1, Integer::sum)));
         return counts;
     }
 
-    private List<UUID> choose(Work work, List<Material> materials) {
+    private List<UUID> choose(Work work, List<Teaching> materials) {
         String description = work.html() == null ? "" : HtmlText.read(work.html());
         List<Topic> topics = materials.stream().flatMap(material -> material.topics().stream()).distinct()
                 .sorted(Comparator.comparing(Topic::name)).toList();

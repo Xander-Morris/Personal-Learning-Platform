@@ -22,6 +22,7 @@ function startBackend({ signedIn = false, registered = true } = {}) {
     }
     if (request === 'GET /api/canvas') return Response.json({ origin: null, latestSync: null, choices: [], cardHidden: false })
     if (request === 'GET /api/today') return Response.json(today({ hasCurrentClasses: false }))
+    if (request === 'GET /api/tips') return Response.json([])
     if (request === 'GET /api/reading') return Response.json(reading())
     if (new Headers(init.headers).get('X-XSRF-TOKEN') !== 'token') {
       return new Response(null, { status: 403 })

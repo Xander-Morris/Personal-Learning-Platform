@@ -11,6 +11,7 @@ import { useExtension } from '../canvas/useExtension.ts'
 import { courseLabel, formatDue, timeAgo } from '../format.ts'
 import { pageList } from './pageList.ts'
 import ReadingStatus from './ReadingStatus.tsx'
+import TodayTips from './TodayTips.tsx'
 import { useReading } from './useReading.ts'
 
 export default function TodayPage() {
@@ -69,6 +70,7 @@ export default function TodayPage() {
           <div className="grid content-start gap-12">
             <Part title="Learn this week" hideLabel="I know this" empty="Nothing new this week." items={learn} read={readTopic} />
             <Part title="Review" hideLabel="I know this" empty="Nothing needs review right now." items={review} read={readTopic} />
+            <TodayTips />
           </div>
         </div>
       ) : (

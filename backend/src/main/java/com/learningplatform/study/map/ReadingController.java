@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.learningplatform.study.ReadingWakeEvent;
 import com.learningplatform.user.CurrentUser;
 
 import jakarta.validation.Valid;
@@ -44,7 +45,7 @@ class ReadingController {
     void pause(Principal principal, @Valid @RequestBody PauseRequest request) {
         store.setPaused(CurrentUser.id(principal), request.paused());
         if (!request.paused()) {
-            events.publishEvent(new ReadingResumedEvent());
+            events.publishEvent(new ReadingWakeEvent());
         }
     }
 }

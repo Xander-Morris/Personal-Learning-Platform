@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.learningplatform.canvas.SyncFinishedEvent;
 import com.learningplatform.study.CurrentClasses;
-import com.learningplatform.study.map.AssignmentLinker.Material;
+import com.learningplatform.study.map.AssignmentLinker.Teaching;
 import com.learningplatform.study.map.AssignmentLinker.Topic;
 import com.learningplatform.study.map.AssignmentLinker.Work;
 import com.learningplatform.study.model.FoundTopic;
@@ -95,23 +95,6 @@ class StudyStore {
                 JOIN item_readings r ON r.kind = 'FILE' AND r.item_id = f.id AND r.status = 'NO_TEXT'
                 WHERE c.user_id = :user ORDER BY lower(f.name), f.id
                 """).param("now", now()).param("user", userId).query(String.class).list();
-    }
-
-    /** Where the item's file is kept. Empty when it is gone. */
-    Optional<String> fileKey(Item item) {
-        return jdbc.sql("SELECT storage_key FROM course_files WHERE id = :id AND storage_key IS NOT NULL")
-                .param("id", item.itemId()).query(String.class).optional();
-    }
-
-    Optional<String> html(Item item) {
-        String sql = switch (item.kind()) {
-            case PAGE -> "SELECT body_html FROM pages WHERE id = :id AND body_html IS NOT NULL";
-            case ANNOUNCEMENT -> "SELECT body_html FROM announcements WHERE id = :id AND body_html IS NOT NULL";
-            case SYLLABUS -> "SELECT syllabus_html FROM courses WHERE id = :id AND syllabus_html IS NOT NULL";
-            case ASSIGNMENT -> "SELECT description_html FROM assignments WHERE id = :id AND description_html IS NOT NULL";
-            case FILE -> throw new IllegalArgumentException("Files aren't kept in the database");
-        };
-        return jdbc.sql(sql).param("id", item.itemId()).query(String.class).optional();
     }
 
     List<String> topicNames(UUID courseId) {
@@ -240,7 +223,7 @@ class StudyStore {
     }
 
     /** The files and pages of a class, in a fixed order. */
-    List<Material> materials(UUID courseId) {
+    List<Teaching> materials(UUID courseId) {
         Map<UUID, Set<UUID>> modules = moduleLists.of(courseId);
         Map<UUID, List<Topic>> topics = jdbc.sql("""
                 SELECT r.item_id, t.id, t.name FROM topics t JOIN topic_sources s ON s.topic_id = t.id
@@ -253,7 +236,7 @@ class StudyStore {
                 UNION ALL SELECT id, url, title FROM pages WHERE course_id = :course ORDER BY title, id
                 """).param("course", courseId).query((row, number) -> {
                     UUID id = row.getObject("id", UUID.class);
-                    return new Material(row.getString("url"), row.getString("title"),
+                    return new Teaching(row.getString("url"), row.getString("title"),
                             modules.getOrDefault(id, Set.of()), topics.getOrDefault(id, List.of()));
                 }).list();
     }

@@ -53,6 +53,7 @@ export function fakeBackend(answers: Record<string, Answer> = {}) {
     'GET /api/courses': [],
     'GET /api/today': today({ updatedAt: null, hasCurrentClasses: false }),
     'GET /api/reading': reading(),
+    'GET /api/tips': [],
     ...answers,
   }
   document.cookie = 'XSRF-TOKEN=token'
@@ -62,7 +63,8 @@ export function fakeBackend(answers: Record<string, Answer> = {}) {
     requests.push({ request, body })
     if (!(request in all)) return Response.json({ detail: 'Not found' }, { status: 404 })
     const answer = all[request]
-    const result = typeof answer === 'function' ? answer(body) : answer
+    const result = await (typeof answer === 'function' ? answer(body) : answer)
+    if (result instanceof Response) return result
     return result === undefined ? new Response(null, { status: 204 }) : Response.json(result)
   })
   return requests

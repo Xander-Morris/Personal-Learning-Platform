@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.learningplatform.study.map.AssignmentLinker.Material;
+import com.learningplatform.study.map.AssignmentLinker.Teaching;
 import com.learningplatform.study.map.AssignmentLinker.Topic;
 import com.learningplatform.study.map.AssignmentLinker.Work;
 import com.learningplatform.study.model.FakeModel;
@@ -43,9 +43,9 @@ class AssignmentLinkerTests {
                 <a href="https://canvas.example.edu/courses/1/pages/week-2">Week 2</a>
                 """;
         assertThat(linker.link(new Work("Homework 6.1", html, Set.of(MODULE)), List.of(
-                new Material("https://canvas.example.edu/courses/1/files/22", "x", Set.of(), List.of(A)),
-                new Material("https://canvas.example.edu/courses/1/files/2", "y", Set.of(), List.of(B)),
-                new Material("https://canvas.example.edu/courses/1/pages/week-2", "z", Set.of(), List.of(C)),
+                new Teaching("https://canvas.example.edu/courses/1/files/22", "x", Set.of(), List.of(A)),
+                new Teaching("https://canvas.example.edu/courses/1/files/2", "y", Set.of(), List.of(B)),
+                new Teaching("https://canvas.example.edu/courses/1/pages/week-2", "z", Set.of(), List.of(C)),
                 material("Section 6.1", D)))).containsExactlyInAnyOrder(A.id(), C.id());
     }
 
@@ -58,7 +58,7 @@ class AssignmentLinkerTests {
 
     @Test
     void asksTheModelOnlyAboutRealDescriptions() {
-        List<Material> materials = List.of(material("Other", B, A));
+        List<Teaching> materials = List.of(material("Other", B, A));
 
         assertThat(linker.link(new Work("Homework", "<p>Short.</p>", Set.of()), materials)).isEmpty();
         assertThat(model.questions).isEmpty();
@@ -88,11 +88,11 @@ class AssignmentLinkerTests {
         return new Topic(UUID.randomUUID(), name);
     }
 
-    private static Material material(String title, Topic... topics) {
-        return new Material("https://canvas.example.edu/" + title.hashCode(), title, Set.of(), Stream.of(topics).toList());
+    private static Teaching material(String title, Topic... topics) {
+        return new Teaching("https://canvas.example.edu/" + title.hashCode(), title, Set.of(), Stream.of(topics).toList());
     }
 
-    private static Material inModule(String title, Topic... topics) {
-        return new Material("https://canvas.example.edu/" + title.hashCode(), title, Set.of(MODULE), Stream.of(topics).toList());
+    private static Teaching inModule(String title, Topic... topics) {
+        return new Teaching("https://canvas.example.edu/" + title.hashCode(), title, Set.of(MODULE), Stream.of(topics).toList());
     }
 }

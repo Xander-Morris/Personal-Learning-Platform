@@ -11,11 +11,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.learningplatform.canvas.SyncFinishedEvent;
+import com.learningplatform.study.ReadingWakeEvent;
 
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 
-/** Runs the reading in the background when the site starts, after each sync, and when reading is continued. */
+/** Runs the reading in the background when the site starts, after each sync, when reading is continued, and for a new tip. */
 @Component
 @Profile("!test")
 @RequiredArgsConstructor
@@ -33,7 +34,7 @@ class ReadingThread {
     }
 
     /** After the commit, or the thread might look before the new material is there. */
-    @TransactionalEventListener(classes = {SyncFinishedEvent.class, ReadingResumedEvent.class}, fallbackExecution = true)
+    @TransactionalEventListener(classes = {SyncFinishedEvent.class, ReadingWakeEvent.class}, fallbackExecution = true)
     void wake() {
         wakes.release();
     }

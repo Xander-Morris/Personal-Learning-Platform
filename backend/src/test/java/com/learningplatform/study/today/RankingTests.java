@@ -171,7 +171,7 @@ class RankingTests {
             14 |      | Midterm is in 14 days.
             1  |      | Midterm is tomorrow.
             0  |      | Midterm is today.
-            9  | News | Midterm is in 9 days, according to "News".
+            9  | News | Midterm is in 9 days, according to “News”.
             15 |      |
             -1 |      |
             """)

@@ -185,7 +185,7 @@ final class Ranking {
         return exams.stream().filter(exam -> isBetween(exam.date(), 0, SOON_DAYS) && covers(exam, exams, topic))
                 .min(Comparator.comparing(Exam::date))
                 .map(exam -> new Reason("exam:" + exam.date(), 2, exam.name() + " is " + when(exam.date())
-                        + (exam.source() == null ? "." : ", according to \"" + exam.source() + "\".")));
+                        + (exam.source() == null ? "." : ", according to “" + exam.source() + "”.")));
     }
 
     /** A final covers everything. Any other exam covers what was taught since the one before it. */

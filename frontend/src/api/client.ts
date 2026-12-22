@@ -46,6 +46,7 @@ export async function request(method: string, path: string, body?: object): Prom
 async function send(path: string, init?: RequestInit) {
   const response = await fetch(path, init).catch(() => null)
   // Vite's proxy answers 502 (500 in some versions) when the backend is not running.
-  if (!response || response.status >= 500) throw new ApiError(response?.status ?? 0, UNREACHABLE)
+  // The backend itself answers 503 when the local model can't help, and says why.
+  if (!response || (response.status >= 500 && response.status !== 503)) throw new ApiError(response?.status ?? 0, UNREACHABLE)
   return response
 }

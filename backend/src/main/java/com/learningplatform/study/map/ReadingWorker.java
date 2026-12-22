@@ -1,13 +1,9 @@
 package com.learningplatform.study.map;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,21 +13,18 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
-import com.learningplatform.storage.FileStorage;
+import com.learningplatform.study.Versions;
 import com.learningplatform.study.model.BadAnswerException;
 import com.learningplatform.study.model.FoundExam;
 import com.learningplatform.study.model.FoundTopic;
 import com.learningplatform.study.model.ModelOfflineException;
 import com.learningplatform.study.model.PieceReader;
 import com.learningplatform.study.model.TopicMatcher;
-import com.learningplatform.study.text.FileText;
-import com.learningplatform.study.text.HtmlText;
-import com.learningplatform.study.text.Page;
 import com.learningplatform.study.text.Piece;
 import com.learningplatform.study.text.Pieces;
+import com.learningplatform.study.topic.TipMatcher;
 
 import lombok.RequiredArgsConstructor;
 
@@ -45,7 +38,8 @@ public class ReadingWorker {
     private final PieceReader reader;
     private final TopicMatcher matcher;
     private final AssignmentLinker linker;
-    private final FileStorage storage;
+    private final TipMatcher tips;
+    private final Material material;
     private final Clock clock;
     private volatile boolean offline;
 
@@ -54,11 +48,14 @@ public class ReadingWorker {
         store.forgetMissingItems();
         try {
             store.finishedCourses().forEach(this::link);
+            tips.matchNew();
             for (Optional<Item> item = store.nextItem(); item.isPresent(); item = store.nextItem()) {
                 read(item.get());
                 if (store.finishedCourses().contains(item.get().courseId())) {
                     link(item.get().courseId());
+                    tips.tryAgain(item.get().userId());
                 }
+                tips.matchNew();
             }
             offline = false;
         } catch (ModelOfflineException e) {
@@ -83,7 +80,7 @@ public class ReadingWorker {
     }
 
     private void readPieces(Item item) throws IOException {
-        List<Piece> pieces = Pieces.split(pages(item));
+        List<Piece> pieces = Pieces.split(material.read(item.kind(), item.itemId(), item.title()));
         if (pieces.isEmpty()) {
             store.saveWithoutText(item);
             return;
@@ -117,9 +114,9 @@ public class ReadingWorker {
 
     /** Links assignments again when they, or the topics of their class, have changed. */
     private void link(UUID courseId) {
-        List<AssignmentLinker.Material> materials = store.materials(courseId);
+        List<AssignmentLinker.Teaching> materials = store.materials(courseId);
         for (StudyStore.Assignment assignment : store.assignments(courseId)) {
-            String version = version(assignment.work() + "\n" + materials);
+            String version = Versions.of(assignment.work() + "\n" + materials);
             if (version.equals(assignment.linkedVersion())) {
                 continue;
             }
@@ -129,25 +126,6 @@ public class ReadingWorker {
                 log.warn("An assignment couldn't be linked to topics: {}", e.getMessage());
             }
         }
-    }
-
-    private static String version(String text) {
-        try {
-            return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private List<Page> pages(Item item) throws IOException {
-        if (item.kind() == Item.Kind.FILE) {
-            Resource file = store.fileKey(item).flatMap(storage::open)
-                    .orElseThrow(() -> new IOException("The file isn't on this computer"));
-            return FileText.read(file.getFile().toPath(), item.title());
-        }
-        String text = store.html(item).map(HtmlText::read).orElse("");
-        return text.isEmpty() ? List.of() : List.of(new Page(1, text));
     }
 
     /** One entry for each topic, under the name that the class already uses for it. */
