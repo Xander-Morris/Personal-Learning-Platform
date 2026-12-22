@@ -2,6 +2,7 @@ package com.learningplatform.user;
 
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public UserResponse register(CreateUserRequest request) {
@@ -72,6 +74,7 @@ public class UserService {
         User user = find(id);
         requirePassword(user, request.password(), "password");
         userRepository.delete(user);
+        events.publishEvent(new UserDeletedEvent(id));
     }
 
     private User find(UUID id) {

@@ -1,5 +1,7 @@
 package com.learningplatform.canvas;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -17,6 +19,10 @@ import com.learningplatform.canvas.dto.ProgressRequest;
 import com.learningplatform.canvas.dto.StartSyncRequest;
 import com.learningplatform.canvas.dto.StartedSync;
 import com.learningplatform.canvas.dto.SyncResponse;
+import com.learningplatform.course.CourseImportService;
+import com.learningplatform.course.CourseImportService.Owner;
+import com.learningplatform.course.dto.CourseUpload;
+import com.learningplatform.course.dto.ImportResult;
 import com.learningplatform.user.AccountGoneException;
 import com.learningplatform.user.UserRepository;
 
@@ -31,6 +37,7 @@ public class CanvasSyncService {
     private final CanvasConnectionRepository connections;
     private final CanvasSyncRepository syncs;
     private final UserRepository users;
+    private final CourseImportService courseImportService;
 
     @Transactional
     CanvasResponse get(UUID userId) {
@@ -96,6 +103,30 @@ public class CanvasSyncService {
         sync.setSkipped(request.skipped());
         sync.setCurrentStep(null);
         sync.setFinishedAt(Instant.now());
+    }
+
+    @Transactional
+    ImportResult importCourse(UUID syncId, String canvasCourseId, CourseUpload upload) {
+        CanvasSync sync = requireCourse(syncId, canvasCourseId);
+        ImportResult result = courseImportService.importCourse(owner(sync), canvasCourseId, upload);
+        // Counted rather than added up, so a repeated upload doesn't count twice.
+        sync.setCoursesDone(courseImportService.countImportedSince(owner(sync), sync.getCourseIds(),
+                sync.getStartedAt()));
+        return result;
+    }
+
+    void storeFile(UUID syncId, String canvasCourseId, String canvasFileId, InputStream contents) throws IOException {
+        courseImportService.storeFile(owner(requireCourse(syncId, canvasCourseId)), canvasCourseId, canvasFileId,
+                contents);
+    }
+
+    private CanvasSync requireCourse(UUID syncId, String canvasCourseId) {
+        return syncs.findById(syncId).filter(sync -> sync.getCourseIds().contains(canvasCourseId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Not a class in this sync"));
+    }
+
+    private static Owner owner(CanvasSync sync) {
+        return new Owner(sync.getUserId(), sync.getCanvasOrigin());
     }
 
     private static SyncResponse response(CanvasSync sync) {

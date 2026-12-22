@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.learningplatform.storage.FileTooLargeException;
+
 /** Adds an "errors" object to error responses, mapping each rejected field to a message. */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -21,6 +23,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail handleField(FieldException exception) {
         return problem(exception.getStatus(), Map.of(exception.getField(), exception.getMessage()));
+    }
+
+    @ExceptionHandler
+    ProblemDetail handleTooLarge(FileTooLargeException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, exception.getMessage());
     }
 
     @Override
