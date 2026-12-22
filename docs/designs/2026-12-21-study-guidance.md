@@ -68,7 +68,7 @@ It opens from any suggestion, and shows:
 
 - a short, plain explanation based on your class's own material
 - where it is taught, with the slide or page numbers and a link to Canvas
-- which upcoming work depends on it, and which topics it builds on
+- which upcoming work uses it
 - your tips about it, and a place to add one
 
 ### Tips
@@ -100,6 +100,18 @@ Where the AI runs was a separate choice:
 | Claude through an existing plan | Better results, but uses up the limits needed for coding, and the rules for scripts have changed before | Only if the local model isn't good enough |
 | **A free model on this computer** | Free and private. Makes more mistakes, is slower, and needs this computer to be on. | **Chosen** |
 
+## What the trial showed
+
+The [trial](2026-12-21-study-guidance-trial-plan.md) ran on 2026-12-21 with `gemma4:12b-it-qat`, on 15 files each from MAT 343 and CSE 360.
+
+| Finding | What it changes |
+|---|---|
+| 13 of 15 sampled topics were confirmed right. One was peer review instructions, and one couldn't be confirmed. | The model is good enough to find topics. Admin material is kept out. |
+| About 6 seconds per piece, all on the graphics card | A first read of both classes should take about an hour |
+| Only 3 of 10 MAT 343 assignments, and about 6 of 10 in CSE 360, got the right topics. Many are only a title, such as "Video 6.1". | Rules link assignments first. The model only fills gaps. |
+| The model gave lecture dates, old terms and "30 minutes" as exam dates | Code checks every exam date |
+| Groups changed when the same list was in another order, and some were too broad | Topics are matched to the existing list a few at a time, in a fixed order |
+
 ## How it works
 
 ```mermaid
@@ -127,13 +139,18 @@ The extension stays, and still sends only `GET` requests.
 This runs in the background on the backend after a read.
 
 1. **Get the text.** PDF, PowerPoint and Word files are turned into text on our own server, keeping slide and page numbers. Scans without readable text and other file types are skipped, and listed as skipped.
-2. **Read each item once.** Long items are split into small pieces, because a small model does better with less at a time. The model returns the topics in it, the slides or pages for each, and any exam dates with the sentence that states them. A fingerprint of the text is saved, so unchanged items are never read again.
-3. **Merge topics per class.** The model matches the new topics to the class's existing list, so "Chain rule" and "The chain rule" become one. Existing topics keep their identity, so tips stay attached. It also records which topics build on others and which assignments use them.
-4. **Write explanations when needed**, the first time you open a topic. They are saved, and rewritten only after the material or your tips change.
+2. **Read each item once.** Long items are split into small pieces, because a small model does better with less at a time. The model returns the topics in it, the slides or pages for each, and any exam dates with the sentence that states them. Topics come only from files and pages. The syllabus, announcements and assignments are read only for exam dates. The version of each item is saved, so unchanged items are never read again.
+3. **Match topics to the class's list.** Names that differ only in capitals, punctuation or a plural "s" are the same. For the rest, the model says whether each new name means the same as an existing topic. Existing topics keep their identity, so tips stay attached.
+4. **Link assignments to topics.** The first rule that finds something wins, and an assignment gets at most 4 topics:
+   1. files and pages linked in its text
+   2. files and pages with the same section number in their title, such as 6.1
+   3. files and pages in the same module
+   4. the model's choice, only if the assignment has a real description
+5. **Write explanations when needed**, the first time you open a topic. They are saved, and rewritten only after the material or your tips change.
 
 The most useful material is read first: upcoming assignments, the syllabus, recent announcements, then the newest modules. Older material follows. The page is therefore useful before everything has been read, and pausing delays the least useful part.
 
-The backend checks every answer. A topic must refer to an item and a page that exist. An exam date must come with a sentence that really is in the source. Anything that fails is dropped.
+The backend checks every answer. A topic must refer to an item and a page that exist. An exam date must come with a sentence that really is in the source, names an exam and a day, and falls within the class's term. An exam that is an assignment in Canvas uses Canvas's date. Anything that fails is dropped.
 
 ### 3. Ranking
 
@@ -150,17 +167,18 @@ Reasons to review, strongest first:
 1. You have an active tip about it.
 2. You scored under 75% on work that uses it.
 3. An exam within 14 days covers it.
-4. Upcoming work builds on it, and it was taught over 3 weeks ago.
+4. Upcoming work uses it, and it was first taught over 3 weeks ago.
 
 - A topic appears in one part only: Learn if it is new, otherwise Review.
-- An exam date found in a syllabus or announcement is labelled with its source. If the text doesn't say what the exam covers, everything taught since the last exam counts.
+- An exam date found in a syllabus or announcement is labelled with its source. A final covers everything. Any other exam covers what was taught since the exam before it.
+- Canvas doesn't say when a topic was taught. The site uses the earliest due date in its module, or of the work that uses it. Without either, the topic isn't called new or old.
 - **I've done this** hides work handed in on paper, which Canvas can't see. **I know this** hides a topic until there is a new reason to show it.
 - When a teacher hides scores, the other reasons still work. The page doesn't mention scores for that class.
 
 ### 4. Using the local model
 
 - [Ollama](https://ollama.com) runs the model on this computer. The backend calls it on `localhost`, behind one small interface. Tests use a stand-in.
-- The model name is one setting. The trial decides which model to use, starting with Gemma 4 12B.
+- The model name is one setting. It is `gemma4:12b-it-qat`, which passed the trial.
 - Answers must follow a fixed JSON format, and are still checked before they are saved.
 - Course text is treated as material to read, never as instructions. The model gets no tools, and its answers are shown as plain text.
 - One request runs at a time. You can pause and continue, and restarting the backend continues where it stopped.
@@ -171,19 +189,18 @@ Nothing is sent to an AI service. Scores aren't given to the model either, becau
 
 This doesn't cover the database. Course text, scores and tips are saved wherever `DATABASE_URL` points, which can be a hosted database. Leave it unset to keep them on this computer too.
 
-The first read may take hours. Later ones cover only what is new.
+The first read takes about an hour for two classes. Later ones cover only what is new.
 
 ### Database
 
-New tables, in a new migration:
+Scores and hand-in status are new columns on `assignments`. New tables, in a new migration:
 
 | Table | Holds |
 |---|---|
-| `submissions` | Your score and status for each assignment |
-| `item_readings` | Which items were read, their fingerprint, and failures |
+| `class_choices` | Classes you switched on or off yourself |
+| `item_readings` | Which version of each item was read, and failures |
 | `topics` | The topics of each class, with any saved explanation |
 | `topic_sources` | Where a topic is taught: the item, and its slides or pages |
-| `topic_links` | Which topics build on which |
 | `assignment_topics` | Which topics an assignment uses |
 | `exams` | Exam dates, with the source sentence |
 | `tips`, `tip_topics` | Your tips, and the topics they match |
@@ -206,14 +223,14 @@ The Canvas reader, sync tokens, file storage and import rules are reused.
 
 ## Order of work
 
-1. **[Try it on one real class](2026-12-21-study-guidance-trial-plan.md).** A throwaway script reads one class already on your computer and prints its topics, sources, exam dates and how long it took. You judge whether they are useful. If not, we try another model or rethink before building more.
+1. **[Try it on one real class](2026-12-21-study-guidance-trial-plan.md).** Done. A throwaway script reads one class already on your computer and prints its topics, sources, exam dates and how long it took. You judge whether they are useful. If not, we try another model or rethink before building more.
 2. Submissions, automatic reading, class selection and the zip fix.
 3. Getting text from files, reading items and building the topic map, with pause and continue.
 4. Ranking rules and the Today page. Remove the old pages.
 5. Topic pages and tips.
 6. Docs, then a full run with your real Canvas.
 
-The later steps get their own build plan after the trial, because its results decide the model, the size of each piece and what the model can be trusted with.
+The rest follows the [build plan](2026-12-22-study-guidance-plan.md).
 
 Each step updates `docs/` as it goes. Decision pages are added for the topic map and for the local model.
 
@@ -230,7 +247,7 @@ Each step updates `docs/` as it goes. Decision pages are added for the topic map
 - **Wrong topics or links.** A small model makes more mistakes than a large one. Sources and reasons are always shown, so a mistake is easy to spot.
 - **School and teacher rules.** No AI service sees the material, but the school's rules on automated Canvas access still need checking.
 - **Thin classes.** A class run mostly outside Canvas gives little to work with. Tips and, later, uploads help.
-- **Speed.** Unknown until step 1 measures it.
+- **Between terms.** When no class is current, there is nothing to suggest, and the page says so.
 
 ## Calls made while writing this
 
