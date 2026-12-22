@@ -3,7 +3,9 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import type { Envelope, FromExtension, ToExtension } from '../../../shared/extension-messages.ts'
-import type { Course, CourseSummary } from '../api/courses.ts'
+import type { CourseSummary } from '../api/courses.ts'
+import type { Reading } from '../api/reading.ts'
+import type { Today, WorkItem } from '../api/today.ts'
 import type { CanvasSync } from '../api/canvas.ts'
 import App from '../App.tsx'
 
@@ -19,31 +21,18 @@ export const calculus: CourseSummary = {
   syncedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
 }
 
-export const calculusDetail: Course = {
-  ...calculus,
-  syllabusHtml: '<p>Welcome to <strong>calculus</strong></p>',
-  modules: [
-    {
-      id: 'm1',
-      name: 'Week 1',
-      items: [
-        { id: 'i1', title: 'Slides', type: 'File', contentId: '7', url: `${CANVAS}/m/1`, indent: 0 },
-        { id: 'i2', title: 'Big video', type: 'File', contentId: '8', url: `${CANVAS}/m/2`, indent: 0 },
-        { id: 'i3', title: 'Quiz 1', type: 'Quiz', contentId: null, url: `${CANVAS}/m/3`, indent: 1 },
-        { id: 'i4', title: 'Readings', type: 'SubHeader', contentId: null, url: null, indent: 0 },
-      ],
-    },
-  ],
-  assignments: [
-    { id: 'a1', name: 'Homework 1', descriptionHtml: '<p>Do it</p>', dueAt: '2027-01-15T18:00:00Z', points: 10, url: `${CANVAS}/a/1` },
-    { id: 'a2', name: 'Extra credit', descriptionHtml: null, dueAt: null, points: null, url: `${CANVAS}/a/2` },
-  ],
-  pages: [],
-  announcements: [{ id: 'n1', title: 'No class Friday', bodyHtml: '<p>Rest</p>', postedAt: '2026-12-01T10:00:00Z', url: `${CANVAS}/n/1` }],
-  files: [
-    { id: 'f7', canvasId: '7', name: 'Slides.pdf', contentType: 'application/pdf', size: 85423, stored: true, url: `${CANVAS}/courses/1/files/7` },
-    { id: 'f8', canvasId: '8', name: 'Video.mp4', contentType: 'video/mp4', size: 200_000_000, stored: false, url: `${CANVAS}/courses/1/files/8` },
-  ],
+export const homework: WorkItem = {
+  assignmentId: 'a4', name: 'Homework 4', courseCode: '2026FallB-X-MAT265-70922', dueAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+  url: `${CANVAS}/a/4`, missing: false, topics: [{ id: 't1', name: 'Chain rule' }],
+  startWith: { title: 'Lecture 9.pptx', pages: [12, 13, 14, 20], url: `${CANVAS}/f/9` },
+}
+
+export function today(more: Partial<Today> = {}): Today {
+  return { updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(), hasCurrentClasses: true, doNext: [], learn: [], review: [], ...more }
+}
+
+export function reading(more: Partial<Reading> = {}): Reading {
+  return { left: 0, skipped: [], paused: false, offline: false, ...more }
 }
 
 export function sync(more: Partial<CanvasSync> = {}): CanvasSync {
@@ -60,9 +49,10 @@ export function fakeBackend(answers: Record<string, Answer> = {}) {
   const requests: { request: string; body: unknown }[] = []
   const all: Record<string, Answer> = {
     'GET /api/users/me': { id: '1', email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' },
-    'GET /api/canvas': { origin: null, latestSync: null, choices: [] },
+    'GET /api/canvas': { origin: null, latestSync: null, choices: [], cardHidden: false },
     'GET /api/courses': [],
-    'GET /api/courses/due-soon': [],
+    'GET /api/today': today({ updatedAt: null, hasCurrentClasses: false }),
+    'GET /api/reading': reading(),
     ...answers,
   }
   document.cookie = 'XSRF-TOKEN=token'

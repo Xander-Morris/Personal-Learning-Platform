@@ -52,45 +52,4 @@
       @apply bg-ink;
     }
   }
-
-  /* Text written by teachers in Canvas. Tailwind removes the browser's own styles, so give it back some. */
-  .course-html {
-    @apply max-w-prose space-y-3 wrap-anywhere;
-
-    :is(h1, h2, h3, h4, h5, h6) {
-      @apply pt-2 text-lg font-semibold;
-    }
-
-    ul {
-      @apply list-disc space-y-1 pl-5;
-    }
-
-    ol {
-      @apply list-decimal space-y-1 pl-5;
-    }
-
-    a {
-      @apply underline underline-offset-4;
-    }
-
-    table {
-      @apply block overflow-x-auto;
-    }
-
-    :is(td, th) {
-      @apply border border-line/60 px-2 py-1 text-left align-top;
-    }
-
-    blockquote {
-      @apply pl-5 text-ink-soft;
-    }
-
-    code {
-      @apply rounded bg-white px-1;
-    }
-
-    pre {
-      @apply overflow-x-auto rounded bg-white p-3;
-    }
-  }
 }

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.learningplatform.canvas.dto.CanvasResponse;
+import com.learningplatform.canvas.dto.CardRequest;
 import com.learningplatform.canvas.dto.ClassChoiceRequest;
 import com.learningplatform.canvas.dto.StartSyncRequest;
 import com.learningplatform.canvas.dto.StartedSync;
@@ -30,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class CanvasController {
     private final CanvasSyncService canvasSyncService;
+    private final CanvasCard card;
 
     @GetMapping
     CanvasResponse get(Principal principal) {
@@ -48,6 +50,12 @@ class CanvasController {
             @PathVariable @Pattern(regexp = "[0-9~]{1,64}", message = "Not a Canvas ID") String canvasId,
             @Valid @RequestBody ClassChoiceRequest request) {
         canvasSyncService.choose(CurrentUser.id(principal), canvasId, request);
+    }
+
+    @PutMapping("/card")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void hideCard(Principal principal, @Valid @RequestBody CardRequest request) {
+        card.setHidden(CurrentUser.id(principal), request.hidden());
     }
 
     @GetMapping("/syncs/{id}")

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import App from './App.tsx'
+import { reading, today } from './test/fakes.tsx'
 
 const ada = { id: '1', email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' }
 
@@ -19,8 +20,9 @@ function startBackend({ signedIn = false, registered = true } = {}) {
       document.cookie = 'XSRF-TOKEN=token'
       return state.signedIn ? Response.json(ada) : new Response(null, { status: 401 })
     }
-    if (request === 'GET /api/canvas') return Response.json({ origin: null, latestSync: null })
-    if (request.startsWith('GET /api/courses')) return Response.json([])
+    if (request === 'GET /api/canvas') return Response.json({ origin: null, latestSync: null, choices: [], cardHidden: false })
+    if (request === 'GET /api/today') return Response.json(today({ hasCurrentClasses: false }))
+    if (request === 'GET /api/reading') return Response.json(reading())
     if (new Headers(init.headers).get('X-XSRF-TOKEN') !== 'token') {
       return new Response(null, { status: 403 })
     }
@@ -86,7 +88,7 @@ test('logs in', async () => {
   fill({ Email: 'ada@example.com', Password: 'correct horse' })
   press('Log in')
 
-  expect(await screen.findByRole('heading', { name: 'Welcome, Ada' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
 })
 
 test('explains a wrong password', async () => {
@@ -114,7 +116,7 @@ test('creates an account and logs straight in', async () => {
   })
   press('Create account')
 
-  expect(await screen.findByRole('heading', { name: 'Welcome, Ada' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
 })
 
 test('shows a rejected field next to its input', async () => {
@@ -140,7 +142,7 @@ test('keeps the session after a reload, and logs out', async () => {
   startBackend({ signedIn: true })
   renderApp()
 
-  await screen.findByRole('heading', { name: 'Welcome, Ada' })
+  await screen.findByRole('heading', { name: 'Today' })
   press('Log out')
 
   expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
@@ -155,7 +157,7 @@ test('fetches a CSRF token first when the cookie is missing', async () => {
   fill({ Email: 'ada@example.com', Password: 'correct horse' })
   press('Log in')
 
-  await screen.findByRole('heading', { name: 'Welcome, Ada' })
+  await screen.findByRole('heading', { name: 'Today' })
   expect(requests.slice(0, 3)).toEqual(['GET /api/users/me', 'GET /api/users/me', 'POST /api/auth/login'])
 })
 
@@ -177,7 +179,7 @@ test('forgets the previous account’s classes when someone else logs in', async
   await screen.findByRole('heading', { name: 'Log in' })
   fill({ Email: 'ada@example.com', Password: 'correct horse' })
   press('Log in')
-  await screen.findByRole('heading', { name: 'Welcome, Ada' })
+  await screen.findByRole('heading', { name: 'Today' })
 
   expect(queryClient.getQueryData(['course', 'c1'])).toBeUndefined()
 })

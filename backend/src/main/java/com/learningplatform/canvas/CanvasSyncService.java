@@ -41,6 +41,7 @@ public class CanvasSyncService {
     private final CanvasConnectionRepository connections;
     private final CanvasSyncRepository syncs;
     private final ClassChoices choices;
+    private final CanvasCard card;
     private final UserRepository users;
     private final CourseImportService courseImportService;
     private final ApplicationEventPublisher events;
@@ -50,7 +51,7 @@ public class CanvasSyncService {
         return new CanvasResponse(
                 connections.findByUserId(userId).map(CanvasConnection::getOrigin).orElse(null),
                 syncs.findFirstByUserIdOrderByStartedAtDesc(userId).map(CanvasSyncService::response).orElse(null),
-                choices.of(userId));
+                choices.of(userId), card.isHidden(userId));
     }
 
     @Transactional

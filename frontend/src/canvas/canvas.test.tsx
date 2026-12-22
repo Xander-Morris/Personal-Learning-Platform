@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { CourseChoice, FromExtension, ToExtension } from '../../../shared/extension-messages.ts'
-import { calculus, CANVAS, CHROME, fakeBackend, fakeExtension, renderApp, sync, useBrowser } from '../test/fakes.tsx'
+import { calculus, CANVAS, CHROME, fakeBackend, fakeExtension, homework, renderApp, sync, today, useBrowser } from '../test/fakes.tsx'
 import { isOlder } from './extension.ts'
 
 const choices: CourseChoice[] = [
@@ -30,7 +30,7 @@ test('starts with getting the extension', async () => {
 
   const first = await step(/Get the extension/)
   expect(await first.findByRole('link', { name: 'Download extension' }, { timeout: 2500 })).toHaveAttribute('href', '/canvas-extension.zip')
-  expect((await step(/Connect Canvas/)).getByText('Waiting for step 1')).toBeInTheDocument()
+  expect((await step(/^Connect Canvas$/)).getByText('Waiting for step 1')).toBeInTheDocument()
 })
 
 test('moves on to connecting Canvas once the extension answers', async () => {
@@ -39,7 +39,7 @@ test('moves on to connecting Canvas once the extension answers', async () => {
   renderApp()
 
   expect(await (await step(/Get the extension/)).findByText('Done')).toBeInTheDocument()
-  expect((await step(/Connect Canvas/)).getByText(/Use this Canvas/)).toBeInTheDocument()
+  expect((await step(/^Connect Canvas$/)).getByText(/Use this Canvas/)).toBeInTheDocument()
 })
 
 test('notices the extension when you come back to the page', async () => {
@@ -180,7 +180,7 @@ test('keeps the page when you are logged out of Canvas', async () => {
   expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument()
 })
 
-test('follows a running sync until it is done, then shows the classes', async () => {
+test('follows a running sync until it is done, then shows what to do', async () => {
   let done = false
   fakeBackend({
     'GET /api/canvas': () => ({
@@ -189,7 +189,7 @@ test('follows a running sync until it is done, then shows the classes', async ()
         ? sync()
         : sync({ status: 'RUNNING', currentStep: 'Reading Calculus I', coursesTotal: 2, coursesDone: 1, filesTotal: 40, filesDone: 3 }),
     }),
-    'GET /api/courses': () => (done ? [calculus] : []),
+    'GET /api/today': () => today(done ? { doNext: [homework] } : { hasCurrentClasses: false }),
   })
   installed()
   renderApp()
@@ -198,7 +198,7 @@ test('follows a running sync until it is done, then shows the classes', async ()
   expect(screen.getByText('1 of 2 classes, 3 of 40 files')).toBeInTheDocument()
   done = true
 
-  expect(await screen.findByRole('link', { name: /Calculus I/ }, { timeout: 4000 })).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: 'Homework 4' }, { timeout: 4000 })).toBeInTheDocument()
   expect(screen.queryByText('Reading Calculus I')).not.toBeInTheDocument()
 })
 

@@ -2,8 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { chooseClass, fetchCanvas } from '../api/canvas.ts'
 import { removeCourse, fetchCourses } from '../api/courses.ts'
+import ConnectCanvas from '../canvas/ConnectCanvas.tsx'
+import { needsSetup } from '../canvas/needsSetup.ts'
 import { useAutoRefresh } from '../canvas/useAutoRefresh.ts'
 import { listCanvasCourses, useExtension } from '../canvas/useExtension.ts'
+import { plural } from '../format.ts'
+import ReadingStatus from '../today/ReadingStatus.tsx'
+import { useReading } from '../today/useReading.ts'
 
 interface Row {
   canvasId: string
@@ -18,8 +23,43 @@ export default function SettingsPage() {
   return (
     <>
       <h1 className="text-4xl font-semibold tracking-tight">Settings</h1>
+      <CanvasSetup />
       <Classes />
+      <ReadingSettings />
     </>
+  )
+}
+
+/** Stays available here after the card on the home page was hidden. */
+function CanvasSetup() {
+  const extension = useExtension()
+  const canvas = useQuery({ queryKey: ['canvas'], queryFn: fetchCanvas })
+  return canvas.data && needsSetup(extension, canvas.data) ? <ConnectCanvas extension={extension} /> : null
+}
+
+function ReadingSettings() {
+  const { data: reading } = useReading()
+  if (!reading) return null
+  return (
+    <section className="mt-12 max-w-2xl">
+      <h2 className="text-2xl font-semibold tracking-tight">Reading</h2>
+      <p className="mt-3 text-ink-soft">
+        A model on this computer reads your class material to find its topics. It uses the graphics card, so pause it
+        when you need that for something else.
+      </p>
+      <ReadingStatus />
+      {reading.left === 0 && !reading.paused && <p className="mt-4">Everything has been read.</p>}
+      {reading.skipped.length > 0 && (
+        <details className="mt-4">
+          <summary className="cursor-pointer font-medium">
+            {plural(reading.skipped.length, 'file has', 'files have')} no text to read
+          </summary>
+          <ul className="mt-3 list-disc space-y-1 pl-5 wrap-anywhere">
+            {reading.skipped.map((name, index) => <li key={index}>{name}</li>)}
+          </ul>
+        </details>
+      )}
+    </section>
   )
 }
 

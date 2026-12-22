@@ -22,6 +22,12 @@ export interface Canvas {
   latestSync: CanvasSync | null
   /** Classes switched on or off by hand. */
   choices: { canvasOrigin: string; canvasId: string; included: boolean }[]
+  /** Whether you chose not to be asked to connect Canvas. */
+  cardHidden: boolean
+}
+
+export async function hideCanvasCard() {
+  await request('PUT', '/api/canvas/card', { hidden: true })
 }
 
 export async function chooseClass(canvasOrigin: string, canvasId: string, included: boolean) {

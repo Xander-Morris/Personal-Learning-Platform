@@ -1,20 +1,24 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { hideCanvasCard } from '../api/canvas.ts'
 import DownloadExtension from './DownloadExtension.tsx'
 import { canRunExtension } from './extension.ts'
 import type { Extension } from './useExtension.ts'
 
-/** Shown until the first classes arrive. Each step opens when the one before it is done. */
-export default function SetupGuide({ extension }: { extension: Extension }) {
+/** The steps to connect Canvas. Each one opens when the one before it is done. */
+export default function ConnectCanvas({ extension, canHide = false }: { extension: Extension; canHide?: boolean }) {
   const { status, canvasOrigin } = extension
-  if (status === 'checking') return null
   const isInstalled = status === 'ready'
 
   return (
     <section className="mt-10 max-w-2xl">
-      <h2 className="text-2xl font-semibold tracking-tight">Bring in your classes from Canvas</h2>
+      <h2 className="text-2xl font-semibold tracking-tight">
+        {status === 'outdated' ? 'Update the extension' : 'Connect Canvas to get started'}
+      </h2>
       <p className="mt-3 text-ink-soft">
-        A small browser extension reads your classes with the Canvas login you already have. It never changes
-        anything in Canvas, and your Canvas password stays in your browser.
+        With your deadlines, scores and class material, this page can say what to do, learn and review next. A small
+        browser extension reads them with the Canvas login you already have. It never changes anything in Canvas, and
+        your Canvas password stays in your browser.
       </p>
       <ol className="mt-8 grid gap-8">
         <Step number={1} title="Get the extension" isDone={isInstalled}>
@@ -27,7 +31,7 @@ export default function SetupGuide({ extension }: { extension: Extension }) {
           {status === 'missing' && !canRunExtension() ? (
             <p>
               The extension doesn’t work in this browser. Open this site in Chrome or Edge on a computer. Your
-              classes will then show up here too.
+              suggestions will then show up here too.
             </p>
           ) : (
             <DownloadExtension />
@@ -40,7 +44,24 @@ export default function SetupGuide({ extension }: { extension: Extension }) {
           </p>
         </Step>
       </ol>
+      {canHide && <Hide />}
     </section>
+  )
+}
+
+function Hide() {
+  const queryClient = useQueryClient()
+  const hide = useMutation({
+    mutationFn: hideCanvasCard,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['canvas'] }),
+  })
+  return (
+    <div className="mt-8">
+      <button type="button" className="link" disabled={hide.isPending} onClick={() => hide.mutate()}>
+        Not now
+      </button>
+      {hide.error && <p role="alert" className="mt-2 text-danger">{hide.error.message}</p>}
+    </div>
   )
 }
 

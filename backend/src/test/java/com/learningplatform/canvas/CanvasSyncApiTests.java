@@ -197,4 +197,15 @@ class CanvasSyncApiTests extends ApiTest {
                 {"canvasOrigin": "%s", "included": %s}
                 """.formatted(CANVAS, included));
     }
+
+    @Test
+    void remembersThatTheCanvasCardIsHidden() throws Exception {
+        MockHttpSession ada = signUp("ada@example.com");
+        perform(get("/api/canvas").session(ada)).andExpect(jsonPath("$.cardHidden").value(false));
+
+        sendJson(put("/api/canvas/card").session(ada), "{\"hidden\": true}").andExpect(status().isNoContent());
+
+        perform(get("/api/canvas").session(ada)).andExpect(jsonPath("$.cardHidden").value(true));
+        perform(get("/api/canvas").session(signUp("bob@example.com"))).andExpect(jsonPath("$.cardHidden").value(false));
+    }
 }

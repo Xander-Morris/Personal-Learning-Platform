@@ -38,7 +38,7 @@ function Progress({ sync, onRestart }: { sync: CanvasSync; onRestart?: () => voi
       />
       <p className="mt-2 text-sm text-ink-soft">{`${coursesDone} of ${plural(coursesTotal, 'class', 'classes')}${files}`}</p>
       <p className="mt-2 text-sm text-ink-soft">
-        Keep the browser open. You can use other tabs, or look at classes that have arrived.
+        Keep the browser open. You can use other tabs meanwhile.
       </p>
       {onRestart && (
         <p className="mt-2 text-sm text-ink-soft">
