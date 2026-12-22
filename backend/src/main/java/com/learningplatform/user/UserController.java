@@ -1,7 +1,6 @@
 package com.learningplatform.user;
 
 import java.security.Principal;
-import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -41,30 +40,25 @@ public class UserController {
 
     @GetMapping("/me")
     public UserResponse getCurrentUser(Principal principal) {
-        return userService.get(userId(principal));
+        return userService.get(CurrentUser.id(principal));
     }
 
     @PatchMapping("/me")
     public UserResponse updateCurrentUser(Principal principal, @Valid @RequestBody UpdateUserRequest request) {
-        return userService.update(userId(principal), request);
+        return userService.update(CurrentUser.id(principal), request);
     }
 
     @PutMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(Principal principal, @Valid @RequestBody ChangePasswordRequest request) {
-        userService.changePassword(userId(principal), request);
+        userService.changePassword(CurrentUser.id(principal), request);
     }
 
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCurrentUser(Principal principal, @Valid @RequestBody DeleteUserRequest request,
             HttpServletRequest httpRequest) throws ServletException {
-        userService.delete(userId(principal), request);
+        userService.delete(CurrentUser.id(principal), request);
         httpRequest.logout();
-    }
-
-    // LoginUserDetailsService makes the user's ID the name of the signed-in principal.
-    private static UUID userId(Principal principal) {
-        return UUID.fromString(principal.getName());
     }
 }

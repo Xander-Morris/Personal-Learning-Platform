@@ -18,7 +18,43 @@ A user looks like this:
 { "id": "7d0c...", "email": "ada@example.com", "firstName": "Ada", "lastName": "Lovelace" }
 ```
 
-Every request except `GET` also needs the `X-XSRF-TOKEN` header, [explained here](../features/accounts.md#protection-against-forged-requests).
+Except for uploads from the extension, every request that isn't a `GET` also needs the `X-XSRF-TOKEN` header, [explained here](../features/accounts.md#protection-against-forged-requests).
+
+## Canvas sync, from the website
+
+All of these need a login.
+
+| Request | Body | Success |
+|---|---|---|
+| `GET /api/canvas` | None | `200`: `origin` and `latestSync`, both `null` before the first sync |
+| `POST /api/canvas/syncs` | JSON: `canvasOrigin`, `courseIds` | `201`: `id`, `token`, `expiresAt` |
+| `GET /api/canvas/syncs/{id}` | None | `200`: the sync |
+
+`canvasOrigin` looks like `https://canvas.example.edu`. Starting a sync replaces one that is still running.
+
+A sync has `id`, `status`, `coursesTotal`, `coursesDone`, `filesTotal`, `filesDone`, `currentStep`, `skipped`, `startedAt` and `finishedAt`. Each entry in `skipped` has `courseName`, `part` and `reason`.
+
+| Status | Meaning |
+|---|---|
+| `RUNNING` | In progress |
+| `DONE` | Finished, though some parts may be in `skipped` |
+| `LOGGED_OUT` | Canvas asked for a login partway through |
+| `FAILED` | Stopped by a problem |
+| `REPLACED` | A newer sync took over |
+| `EXPIRED` | Ran for more than an hour |
+
+## Canvas sync, from the extension
+
+These accept only the sync's token, in the header `Authorization: Bearer <token>`. A login cookie doesn't work here, and no CSRF token is needed. [Why](../decisions/0004-sync-tokens.md).
+
+| Request | Body | Success |
+|---|---|---|
+| `PUT /api/canvas/uploads/progress` | JSON: `currentStep`, `filesTotal`, `filesDone` | `204` |
+| `PUT /api/canvas/uploads/courses/{canvasId}` | JSON: a whole class | `200`: `filesNeeded`, the Canvas IDs of files to send |
+| `PUT /api/canvas/uploads/files/{canvasCourseId}/{canvasFileId}` | The file itself | `204` |
+| `POST /api/canvas/uploads/finish` | JSON: `outcome` (`DONE`, `LOGGED_OUT` or `FAILED`), `skipped` | `204`, and the token stops working |
+
+The shape of a class is defined in `CourseUpload.java`. Each of its sections has `items` and `complete`. Items missing from a section are deleted only when `complete` is `true`.
 
 ## Field rules
 
@@ -34,7 +70,9 @@ Every request except `GET` also needs the `X-XSRF-TOKEN` header, [explained here
 |---|---|
 | `400` | A field is wrong, including an incorrect current password |
 | `401` | Not logged in, login failed, or the account no longer exists |
-| `403` | The CSRF token is missing or wrong |
+| `403` | The CSRF token is missing or wrong, or the class isn't part of this sync |
+| `404` | It doesn't exist, or belongs to another account |
 | `409` | The email already has an account |
+| `413` | The file is over 100 MB |
 
 When particular fields are at fault, the response has an `errors` object that maps each field to a message.
