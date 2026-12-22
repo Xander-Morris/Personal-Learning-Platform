@@ -20,6 +20,20 @@ A user looks like this:
 
 Except for uploads from the extension, every request that isn't a `GET` also needs the `X-XSRF-TOKEN` header, [explained here](../features/accounts.md#protection-against-forged-requests).
 
+## Classes
+
+All of these need a login, and only reach your own classes.
+
+| Request | Success |
+|---|---|
+| `GET /api/courses` | `200`: your classes, without their contents |
+| `GET /api/courses/due-soon` | `200`: assignments due in the next 14 days, soonest first |
+| `GET /api/courses/{id}` | `200`: a class with its syllabus, modules, assignments, pages, announcements and files |
+| `GET /api/courses/{id}/files/{fileId}` | `200`: the file, as a download |
+| `DELETE /api/courses/{id}` | `204`: the class and its files are gone from this site, but not from Canvas |
+
+The exact fields are in `CourseDetail.java`. A file with `stored: false` has details but no contents, so its download answers `404`.
+
 ## Canvas sync, from the website
 
 All of these need a login.
