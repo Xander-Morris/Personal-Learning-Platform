@@ -29,6 +29,16 @@ DATABASE_URL=postgres://user:password@host/db
 
 `app.storage.folder` is where downloaded course files are kept. By default it is `.learning-platform/files` in your user folder. To move it, set another path in `backend/application-local.properties`, and move the existing files there yourself. Tests use `backend/target/test-files`.
 
+## Study guidance
+
+| Setting | Meaning |
+|---|---|
+| `app.study.ollama-url` | Where Ollama runs. By default this computer, `http://localhost:11434`. |
+| `app.study.model` | The model. Download another with `ollama pull` before changing this. What has been read isn't read again. |
+| `app.clock.fixed` | Normally empty. A moment such as `2026-11-28T17:00:00Z` makes suggestions act as if it were then, to try out a class that has ended. |
+
+To change one on your computer only, put it in `backend/application-local.properties`.
+
 ## Settings with a reason behind them
 
 | Setting | Why |

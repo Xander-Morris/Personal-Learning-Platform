@@ -1,6 +1,6 @@
 # Design: Study guidance
 
-**Status:** approved on 2026-12-21, using a free model that runs on your own computer. Nothing here is built yet. It changes parts of [Canvas sync](2026-12-21-canvas-sync.md), listed under [What changes](#what-changes-from-today).
+**Status:** approved on 2026-12-21, using a free model that runs on your own computer. Built on 2026-12-22, and kept as history: [Study guidance](../features/study-guidance.md) describes how it works now. It changed parts of [Canvas sync](2026-12-21-canvas-sync.md), listed under [What changes](#what-changes-from-today).
 
 ## Why
 

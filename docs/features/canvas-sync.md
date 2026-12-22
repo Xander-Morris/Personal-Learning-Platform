@@ -1,6 +1,6 @@
 # Canvas sync
 
-Canvas sync copies your classes from Canvas into the platform. A browser extension does the reading, because the school doesn't allow access tokens. [Why an extension](../decisions/0003-canvas-browser-extension.md).
+Canvas sync reads your classes from Canvas, as the source for [study guidance](study-guidance.md). The site doesn't show them again; it links to Canvas. A browser extension does the reading, because the school doesn't allow access tokens. [Why an extension](../decisions/0003-canvas-browser-extension.md).
 
 ## Setting it up
 
@@ -8,9 +8,14 @@ The home page guides you through this, and ticks off each step:
 
 1. **Get the extension.** Download it from the page, unzip it, and load it in Chrome or Edge.
 2. **Connect Canvas.** Open Canvas, click the extension, and choose "Use this Canvas".
-3. **Choose classes and sync.** Classes that haven't ended are ticked for you.
 
-After that, use **Sync now** to update the same classes, or **Change classes** to pick others.
+**Not now** hides the steps. They stay available in Settings.
+
+## When it runs, and for which classes
+
+- **It starts by itself** when you open the home page, if the last time was over an hour ago. **Refresh** starts it at once. With several tabs open, only one starts it.
+- **It reads the classes that are running now.** A class is running if its end date hasn't passed. Without an end date, it is running if it has something due from 30 days ago onwards.
+- **Settings lists every class**, with a switch that overrides this. You never have to open it.
 
 ## What happens during a sync
 
@@ -36,7 +41,7 @@ sequenceDiagram
     Note over Site,API: The website asks for progress every 2 seconds
 ```
 
-Classes go first because they are quick. You can use them while the files are still arriving.
+Classes go first because they are quick. Deadlines show up while the files are still arriving. When the sync ends, the model starts [reading what is new](study-guidance.md#reading).
 
 **The website and the extension talk** by posting messages on the page. A small script from the extension, called the bridge, passes them on. It accepts messages only from our own page.
 
@@ -58,7 +63,7 @@ It follows links from page to page until it finds nothing new. A file found twic
 - **Files are downloaded again** only when Canvas has a newer version, or our copy is missing.
 - **Something deleted in Canvas** is deleted here only if Canvas gave us the complete list it was in. With a hidden or partly read list, we can't tell "deleted" from "not shown", so old items stay. For files and pages, everything that could link to them must also have been read.
 - **Something your teacher locks later** keeps the text and files that were saved before.
-- **Unticking a class** stops updating it. **Remove class** deletes it from the platform, and **Sync now** won't bring it back. Canvas is never changed.
+- **Switching a class off** stops reading it, and hides its suggestions. **Remove** also deletes it from the platform. It stays away until you switch it on again. Canvas is never changed.
 
 ## What is skipped
 
@@ -67,13 +72,13 @@ The home page lists everything that couldn't be imported, with the reason.
 | Reason | Meaning |
 |---|---|
 | Locked in Canvas | The teacher hasn't opened it, or has closed it again |
-| Larger than 100 MB | The page links to Canvas instead |
+| Larger than 100 MB | It can still be opened in Canvas |
 | Canvas refused access | You aren't allowed to see it |
 | Canvas could not find it | A link to something that was deleted |
 | It could not be downloaded | The connection failed, or the file is on an unexpected site |
 | This site could not save it | The backend was unavailable or had a problem |
 
-Quizzes, discussions, grades and submissions aren't imported.
+For each assignment, the score, the hand-in date, and whether it is missing or excused are read too. What you handed in, comments, final grades and discussions aren't.
 
 ## Safety
 
@@ -81,8 +86,8 @@ Quizzes, discussions, grades and submissions aren't imported.
 - It can read only the Canvas address you approve, Canvas's file storage, and our own site.
 - Your Canvas password and cookies are never sent to the backend.
 - The token works for [one sync, for one hour](../decisions/0004-sync-tokens.md).
-- HTML from Canvas is cleaned before it is stored. Scripts are removed. Pictures and embedded videos become links, because they need a Canvas login. Equations are shown as LaTeX text.
-- Course files are always downloaded, never opened inside our site, because they could contain scripts.
+- HTML from Canvas is cleaned before it is stored. Scripts are removed. Pictures and embedded videos become links, and equations become LaTeX text.
+- Course files are used only by the backend. The website links to them in Canvas.
 
 ## If something goes wrong
 
@@ -90,7 +95,7 @@ Quizzes, discussions, grades and submissions aren't imported.
 |---|---|
 | Step 1 doesn't tick itself off | Reload the page. Check that the extension is turned on. |
 | "Your classes couldn't be read" | Check that you chose the right site, by clicking the extension on your Canvas page. |
-| "You're logged out of Canvas" | Log in to Canvas in the same browser, then sync again. |
+| "You're logged out of Canvas" | Log in to Canvas in the same browser, then press **Refresh**. |
 | The extension is older than the site | Download it again, replace the folder, and press the reload arrow on the extensions page. |
 | A sync stays at the same step | Choose **Start again**. The new sync replaces the old one. |
 
@@ -110,8 +115,8 @@ The site's address is in three places: `extension/src/site.ts`, and twice in `ex
 | Reading a class, finding files and pages | `extension/src/canvas/reader.ts`, `links.ts` |
 | Running and resuming a sync | `extension/src/sync/runner.ts` |
 | Messages between site and extension | `shared/extension-messages.ts`, `extension/src/relay.ts` |
-| Setup guide, class chooser, progress | `frontend/src/canvas/` |
-| Class pages | `frontend/src/courses/` |
+| Setup steps, automatic refresh, progress | `frontend/src/canvas/` |
+| Switches for classes | `frontend/src/settings/SettingsPage.tsx`, `backend/.../canvas/ClassChoices.java` |
 | Syncs and tokens | `backend/.../canvas/CanvasSyncService.java`, `UploadSecurityConfig.java` |
 | Saving a class, cleaning HTML | `backend/.../course/CourseImportService.java`, `HtmlCleaner.java` |
 | Storing files | `backend/.../storage/LocalFileStorage.java` |

@@ -19,7 +19,7 @@ Database: PostgreSQL
 
 # Getting Started
 
-You need Java 27, Node 22.12 or newer, and PostgreSQL running on port 5432. Run these commands in PowerShell from the project folder.
+You need Java 27, Node 22.12 or newer, and PostgreSQL running on port 5432. For topics and explanations, also install [Ollama](https://ollama.com/download). It is free and runs on your computer. Run these commands in PowerShell from the project folder.
 
 **First time only:**
 
@@ -31,6 +31,11 @@ cd extension
 npm install
 cd ../frontend
 npm install
+```
+
+```powershell
+# Optional. Downloads the model that finds topics, about 7 GB.
+ollama pull gemma4:12b-it-qat
 ```
 
 **Start the backend** (http://localhost:8080):
@@ -47,7 +52,7 @@ cd frontend
 npm run dev
 ```
 
-Create an account on the page to sign in. The home page then guides you through installing the browser extension, which brings in your classes from Canvas.
+Create an account on the page to sign in. The home page then guides you through installing the browser extension, which reads your classes from Canvas. After that, it shows what to do next, what to learn and what to review.
 
 The backend uses the local database by default. To use another one, set `DATABASE_URL` in `backend/.env`, in either the `postgres://user:password@host/db` or `jdbc:postgresql://` form. Tests always use the local `learning_platform_test` database.
 
@@ -70,7 +75,7 @@ npm test
 
 # Database Changes
 
-Add SQL files such as `V3__create_documents.sql` to `backend/src/main/resources/db/migration`. They run automatically when the backend starts. Don't edit a file once it has run; add a new one instead.
+Add SQL files such as `V4__create_documents.sql` to `backend/src/main/resources/db/migration`. They run automatically when the backend starts. Don't edit a file once it has run; add a new one instead.
 
 # System Ideas
 

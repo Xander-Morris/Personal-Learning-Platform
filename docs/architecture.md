@@ -8,6 +8,7 @@ flowchart LR
     Vite -->|forwards /api| Backend["Backend<br/>Spring Boot, port 8080"]
     Backend --> DB[("PostgreSQL<br/>port 5432")]
     Backend --> Files["Course files<br/>local folder"]
+    Backend --> Ollama["Ollama, a local AI model<br/>port 11434"]
     Browser <-->|messages| Ext["Browser extension"]
     Ext -->|reads| Canvas["School's Canvas"]
     Ext -->|"uploads through /api"| Vite
@@ -20,6 +21,8 @@ flowchart LR
 | Shared types | `shared/` | The messages between the website and the extension |
 | Backend | `backend/` | Checks who you are, applies the rules, reads and writes data |
 | Database | `backend/src/main/resources/db/migration/` | Stores data and enforces basic rules, such as unique emails |
+
+| Ollama | Installed separately | Runs the model that finds topics and explains them. [Why](decisions/0007-local-model.md) |
 
 This is the development setup. How the site would be hosted for real hasn't been decided.
 
@@ -50,10 +53,10 @@ Each layer has one job:
 - **Security** (`config/SecurityConfig.java`) turns away requests that aren't allowed. Only creating an account and logging in are open to everyone; new endpoints require a login by default. Uploads from the extension have separate rules in `canvas/UploadSecurityConfig.java`.
 - **Controllers** translate between HTTP and Java, and hold no business rules.
 - **Services** hold the rules, and run each operation in a database transaction.
-- **Repositories** read and write the database.
+- **Repositories** read and write the database. Most use JPA entities. `study/` uses plain SQL, because its questions join many tables.
 - **DTOs** (the `dto/` folders) define what may come in and go out. The `User` entity is never returned directly, so a stored password hash can't slip into a response.
 
-Backend code is grouped by feature. Users are in `user/`, syncing in `canvas/`, classes in `course/` and file contents in `storage/`, rather than spread across folders for controllers and services. A new feature gets its own package.
+Backend code is grouped by feature. Users are in `user/`, syncing in `canvas/`, classes in `course/`, file contents in `storage/`, and topics, ranking and tips in `study/`, rather than spread across folders for controllers and services. A new feature gets its own package.
 
 ## How errors reach the page
 
@@ -74,17 +77,20 @@ TanStack Query fetches and caches backend data. The signed-in user is stored und
 
 | Value | Page |
 |---|---|
-| A user | The page for the address: home, or a class |
+| A user | The page for the address: Today, a topic, or Settings |
 | `null` | Log in |
 | An error | The message, with a "Try again" button |
 
 Nothing about the login is kept in browser storage. After a reload, the website simply asks the backend who is signed in.
 
+## Work in the background
+
+Reading course material with the model takes from seconds to an hour, so it runs on one background thread in the backend. What still has to be read is worked out from the database each time. Nothing is lost when the backend restarts, and no separate queue is needed. [How reading works](features/study-guidance.md#reading).
+
 ## Planned
 
 These ideas are not built, and may change:
 
-- **Document processing** in the background with a job queue, so large files don't hold up a page.
 - **Cloud storage** for course files, in place of the local folder.
 - **Search** that combines matching words with matching meaning.
-- **A concept graph** that links ideas to the ones they build on.
+- **Links between topics**, from ideas to the ones they build on.

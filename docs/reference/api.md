@@ -27,12 +27,27 @@ All of these need a login, and only reach your own classes.
 | Request | Success |
 |---|---|
 | `GET /api/courses` | `200`: your classes, without their contents |
-| `GET /api/courses/due-soon` | `200`: assignments due in the next 14 days, soonest first |
-| `GET /api/courses/{id}` | `200`: a class with its syllabus, modules, assignments, pages, announcements and files |
-| `GET /api/courses/{id}/files/{fileId}` | `200`: the file, as a download |
 | `DELETE /api/courses/{id}` | `204`: the class and its files are gone from this site, but not from Canvas |
 
-The exact fields are in `CourseDetail.java`. A file with `stored: false` has details but no contents, so its download answers `404`.
+## Study guidance
+
+All of these need a login, and only reach your own data. [What it means](../features/study-guidance.md).
+
+| Request | Body | Success |
+|---|---|---|
+| `GET /api/today` | None | `200`: `updatedAt`, `hasCurrentClasses`, `doNext`, `learn`, `review` |
+| `POST /api/today/dismissals` | JSON: `assignmentId` or `topicId` | `201`: `id`, which undoes it |
+| `DELETE /api/today/dismissals/{id}` | None | `204` |
+| `GET /api/topics/{id}` | None | `200`: name, summary, explanation, sources, upcoming work and tips |
+| `POST /api/topics/{id}/explanation` | None | `200`: `explanation`, written first if it is missing or outdated |
+| `GET /api/tips` | None | `200`: your tips, newest first |
+| `POST /api/tips` | JSON: `text`, and `topicId` if it is about one topic | `201`: `id` |
+| `PATCH /api/tips/{id}` | JSON: `text`, `sorted`, either or both | `204` |
+| `DELETE /api/tips/{id}` | None | `204` |
+| `GET /api/reading` | None | `200`: `left`, `skipped`, `paused`, `offline` |
+| `PUT /api/reading/paused` | JSON: `paused` | `204`. With `false`, reading also tries again if Ollama was off. |
+
+A tip with `matched: false` is still waiting for the model. With `matched: true` and no `topics`, the model found none.
 
 ## Canvas sync, from the website
 
@@ -40,7 +55,9 @@ All of these need a login.
 
 | Request | Body | Success |
 |---|---|---|
-| `GET /api/canvas` | None | `200`: `origin` and `latestSync`, both `null` before the first sync |
+| `GET /api/canvas` | None | `200`: `origin` and `latestSync`, both `null` before the first sync, plus `choices` and `cardHidden` |
+| `PUT /api/canvas/choices/{canvasId}` | JSON: `canvasOrigin`, `included` | `204`: the class is switched on or off |
+| `PUT /api/canvas/card` | JSON: `hidden` | `204`: the setup steps are hidden on the home page |
 | `POST /api/canvas/syncs` | JSON: `canvasOrigin`, `courseIds` | `201`: `id`, `token`, `expiresAt` |
 | `GET /api/canvas/syncs/{id}` | None | `200`: the sync |
 
@@ -76,6 +93,7 @@ The shape of a class is defined in `CourseUpload.java`. Each of its sections has
 |---|---|
 | `email` | A valid address, up to 100 characters. Stored trimmed and lowercase. |
 | `firstName`, `lastName` | 1 to 100 characters after trimming |
+| `text` of a tip | 1 to 500 characters after trimming |
 | `password`, `newPassword` | At least 8 characters and at most 72 bytes |
 
 ## Errors
@@ -88,5 +106,6 @@ The shape of a class is defined in `CourseUpload.java`. Each of its sections has
 | `404` | It doesn't exist, or belongs to another account |
 | `409` | The email already has an account |
 | `413` | The file is over 100 MB |
+| `503` | The local model can't be reached, or gave no usable explanation |
 
 When particular fields are at fault, the response has an `errors` object that maps each field to a message.

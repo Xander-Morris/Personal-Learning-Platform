@@ -34,10 +34,10 @@ erDiagram
 | Table | One row is | Worth knowing |
 |---|---|---|
 | `canvas_connections` | The Canvas site an account uses | One per account |
-| `canvas_syncs` | One press of Sync | Holds progress, skipped parts, and a hash of the upload token |
-| `courses` | A class | Unique per account, Canvas site and Canvas ID |
+| `canvas_syncs` | One reading of Canvas | Holds progress, skipped parts, and a hash of the upload token |
+| `courses` | A class | Unique per account, Canvas site and Canvas ID. `starts_at` and `ends_at` can be empty |
 | `course_modules`, `module_items` | A module, and one line in it | `position` keeps Canvas's order |
-| `assignments` | An assignment | `due_at` is empty when there is no due date |
+| `assignments` | An assignment | `due_at` is empty when there is no due date, and `score` when nothing is graded or the teacher hides it |
 | `pages`, `announcements` | A page or announcement | The HTML has already been cleaned |
 | `course_files` | A file's details | The contents are [stored elsewhere](../decisions/0005-file-storage.md) |
 
@@ -47,11 +47,45 @@ erDiagram
 
 Column details are in `V2__create_canvas_sync.sql`.
 
+## Study tables
+
+Filled by [Study guidance](../features/study-guidance.md).
+
+```mermaid
+erDiagram
+    courses ||--o{ item_readings : "was read as"
+    courses ||--o{ topics : has
+    topics ||--o{ topic_sources : "taught in"
+    item_readings ||--o{ topic_sources : gives
+    item_readings ||--o{ exams : mentions
+    assignments ||--o{ assignment_topics : uses
+    topics ||--o{ assignment_topics : "used by"
+    users ||--o{ tips : writes
+    tips ||--o{ tip_topics : "is about"
+    topics ||--o{ tip_topics : has
+```
+
+| Table | One row is | Worth knowing |
+|---|---|---|
+| `class_choices` | A class you switched on or off yourself | Without a row, the dates decide |
+| `item_readings` | A file, page, syllabus, announcement or assignment that was read | `version` shows whether it has changed since. `status` is `DONE`, `NO_TEXT`, `FAILED` or `RETRY` |
+| `topics` | A topic of a class | Holds the saved explanation, and the version it was written for |
+| `topic_sources` | One place where a topic is taught | `pages` lists slides or pages. A topic without any is deleted |
+| `assignment_topics` | A topic that an assignment uses | `assignments.linked_version` shows when to link again |
+| `exams` | An exam date from a text | Exams that are Canvas assignments aren't copied here |
+| `tips`, `tip_topics` | A tip, and the topics it is about | `matched_at` is empty until the model has looked |
+| `dismissals` | Something you marked as done or known | `reasons` lists why it was shown then. A new reason brings a topic back |
+| `study_settings` | Whether reading is paused, and the setup steps hidden | No row means neither |
+
+`item_readings.item_id` can point to five different tables, so the database can't check it. The backend deletes rows whose item is gone before each reading.
+
+Column details are in `V3__study_guidance.sql`.
+
 Flyway also keeps a table named `flyway_schema_history`, which records the changes that have run. Don't edit it.
 
 ## Changing the database
 
-1. Add a file to `backend/src/main/resources/db/migration`, named with the next number: `V3__create_documents.sql`. Note the two underscores.
+1. Add a file to `backend/src/main/resources/db/migration`, named with the next number: `V4__create_documents.sql`. Note the two underscores.
 2. Update the matching Java entity.
 3. Update this page.
 4. Run the backend tests. The backend won't start if the entity and the table don't match.
