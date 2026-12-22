@@ -2,7 +2,14 @@
 
 This is a personal learning environment that turns course materials into an interconnected learning system. 
 The user can upload lecture slides, textbook chapters, homework assignments, personal notes, practice exams, study guides, etc.
+However, I actually would like to have a Canvas integration as well that can easily grab data from Canvas
+and see all the information for the classes there
+without the user having to manually upload information from the classes themselves. 
 The application processes these materials and helps you learn the underlying concepts. 
+
+# Documentation
+
+How the system works, and why it is built this way: [docs/README.md](docs/README.md).
 
 # Tech Stack
 
