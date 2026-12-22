@@ -21,7 +21,8 @@ const files = readdirSync(dist, { recursive: true, withFileTypes: true }).filter
 const contents = Object.fromEntries(
   files.map((file) => {
     const path = join(file.parentPath, file.name)
-    return [`canvas-extension/${path.slice(dist.length + 1).replaceAll('\\', '/')}`, readFileSync(path)]
+    // No folder inside the zip, because Windows already unzips into one with the zip's name.
+    return [path.slice(dist.length + 1).replaceAll('\\', '/'), readFileSync(path)]
   }),
 )
 mkdirSync(site, { recursive: true })

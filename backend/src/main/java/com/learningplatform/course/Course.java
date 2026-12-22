@@ -29,6 +29,12 @@ class Course extends CanvasItem {
     @Column(name = "term_name")
     private String termName;
 
+    @Column(name = "starts_at")
+    private Instant startsAt;
+
+    @Column(name = "ends_at")
+    private Instant endsAt;
+
     @Column(name = "canvas_url", nullable = false)
     private String canvasUrl;
 

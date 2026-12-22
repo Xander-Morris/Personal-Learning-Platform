@@ -33,6 +33,11 @@ export interface AssignmentUpload {
   descriptionHtml: string | null
   dueAt: string | null
   points: number | null
+  /** Null when nothing is graded yet, or when the teacher hides scores. */
+  score: number | null
+  submittedAt: string | null
+  missing: boolean
+  excused: boolean
   url: string
 }
 
@@ -65,6 +70,8 @@ export interface CourseUpload {
   name: string
   code: string
   termName: string | null
+  startsAt: string | null
+  endsAt: string | null
   canvasUrl: string
   syllabusHtml: string | null
   modules: Section<ModuleUpload>

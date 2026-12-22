@@ -246,3 +246,39 @@ test('says when the items of a long module could not all be read', async () => {
 
   expect(upload.modules.items[0]).toMatchObject({ itemsComplete: false, items: [] })
 })
+
+test('reads scores and what was handed in', async () => {
+  const work = (id: string, submission?: object) => ({
+    id, name: `Work ${id}`, description: '', points_possible: 10, html_url: `${CANVAS}/w/${id}`, submission,
+  })
+  const requests = fakeCanvas({
+    ...typical,
+    'courses/1/assignments': [
+      work('1', { score: 6, submitted_at: '2026-12-02T00:00:00Z', missing: false, excused: false }),
+      work('2', { score: null, submitted_at: '2026-12-03T00:00:00Z', missing: false, excused: null }),
+      work('3', { score: null, submitted_at: null, missing: true, excused: false }),
+      work('4', { score: null, submitted_at: null, missing: false, excused: true }),
+      work('5'),
+    ],
+  })
+
+  const { upload } = await readCourse(client(), '1')
+
+  expect(requests.some(({ url }) => url.includes('/assignments?') && url.includes('include[]=submission'))).toBe(true)
+  expect(upload.assignments.items.map(({ score, submittedAt, missing, excused }) => [score, submittedAt, missing, excused])).toEqual([
+    [6, '2026-12-02T00:00:00Z', false, false],
+    [null, '2026-12-03T00:00:00Z', false, false],
+    [null, null, true, false],
+    [null, null, false, true],
+    [null, null, false, false],
+  ])
+})
+
+test('uses the dates of the class, or else of its term', async () => {
+  const term = { name: 'Spring 2027', start_at: '2027-01-11T00:00:00Z', end_at: '2027-05-01T00:00:00Z' }
+  fakeCanvas({ ...typical, 'courses/1': { ...typical['courses/1'], term, start_at: null, end_at: '2027-03-01T00:00:00Z' } })
+
+  const { upload } = await readCourse(client(), '1')
+
+  expect([upload.startsAt, upload.endsAt]).toEqual(['2027-01-11T00:00:00Z', '2027-03-01T00:00:00Z'])
+})

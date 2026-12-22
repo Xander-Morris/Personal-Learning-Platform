@@ -31,8 +31,9 @@ interface CanvasCourse {
   id: string
   name?: string
   course_code?: string
+  start_at?: string | null
   end_at?: string | null
-  term?: { name?: string; end_at?: string | null }
+  term?: { name?: string; start_at?: string | null; end_at?: string | null }
   syllabus_body?: string | null
 }
 interface CanvasModuleItem {
@@ -60,6 +61,7 @@ interface CanvasAssignment {
   description?: string | null
   due_at?: string | null
   points_possible?: number | null
+  submission?: { score?: number | null; submitted_at?: string | null; missing?: boolean; excused?: boolean | null }
   locked_for_user?: boolean
   html_url: string
 }
@@ -126,7 +128,7 @@ export async function readCourse(client: CanvasClient, canvasId: string): Promis
   const course = await client.get<CanvasCourse>(`${base}?include[]=syllabus_body&include[]=term`)
   const [modules, assignments, announcements, pageList, fileList] = await Promise.all([
     readModules(client, base, skipped),
-    client.list<CanvasAssignment>(`${base}/assignments?per_page=50`),
+    client.list<CanvasAssignment>(`${base}/assignments?include[]=submission&per_page=50`),
     client.list<CanvasAnnouncement>(`${base}/discussion_topics?only_announcements=true&per_page=50`),
     client.list<CanvasPage>(`${base}/pages?include[]=body&per_page=50`),
     client.list<CanvasFile>(`${base}/files?per_page=50`),
@@ -167,6 +169,8 @@ export async function readCourse(client: CanvasClient, canvasId: string): Promis
       name: course.name ?? canvasId,
       code: course.course_code ?? '',
       termName: course.term?.name ?? null,
+      startsAt: course.start_at ?? course.term?.start_at ?? null,
+      endsAt: course.end_at ?? course.term?.end_at ?? null,
       canvasUrl: courseUrl,
       syllabusHtml: visibleText(course.syllabus_body),
       modules: { complete: modules.complete, items: modules.items.map((module) => toModule(module, pages)) },
@@ -178,6 +182,10 @@ export async function readCourse(client: CanvasClient, canvasId: string): Promis
           descriptionHtml: visibleText(item.description, item.locked_for_user),
           dueAt: item.due_at ?? null,
           points: item.points_possible ?? null,
+          score: item.submission?.score ?? null,
+          submittedAt: item.submission?.submitted_at ?? null,
+          missing: item.submission?.missing ?? false,
+          excused: item.submission?.excused ?? false,
           url: item.html_url,
         })),
       },

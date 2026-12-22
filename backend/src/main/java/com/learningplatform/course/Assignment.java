@@ -24,6 +24,18 @@ class Assignment extends CourseContent {
 
     private Double points;
 
+    /** Null when nothing is graded yet, or when the teacher hides scores. */
+    private Double score;
+
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
+    @Column(nullable = false)
+    private boolean missing;
+
+    @Column(nullable = false)
+    private boolean excused;
+
     @Column(nullable = false)
     private String url;
 }

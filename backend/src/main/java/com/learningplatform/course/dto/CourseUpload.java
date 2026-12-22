@@ -17,6 +17,8 @@ public record CourseUpload(
         @NotNull String name,
         @NotNull String code,
         String termName,
+        Instant startsAt,
+        Instant endsAt,
         @NotNull String canvasUrl,
         String syllabusHtml,
         @NotNull @Valid Section<ModuleUpload> modules,
@@ -50,6 +52,10 @@ public record CourseUpload(
             String descriptionHtml,
             Instant dueAt,
             Double points,
+            Double score,
+            Instant submittedAt,
+            Boolean missing,
+            Boolean excused,
             String url) {}
 
     public record PageUpload(

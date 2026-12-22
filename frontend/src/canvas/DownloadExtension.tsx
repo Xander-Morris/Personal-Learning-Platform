@@ -11,7 +11,7 @@ export default function DownloadExtension() {
           Open <code>chrome://extensions</code>, or <code>edge://extensions</code> in Edge.
         </li>
         <li>Turn on “Developer mode”.</li>
-        <li>Choose “Load unpacked” and pick the “canvas-extension” folder.</li>
+        <li>Choose “Load unpacked” and pick the unzipped folder, the one with <code>manifest.json</code> in it.</li>
         <li>Come back to this page.</li>
       </ol>
     </>

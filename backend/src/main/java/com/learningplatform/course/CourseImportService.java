@@ -76,6 +76,8 @@ public class CourseImportService {
         course.setName(text(upload.name()));
         course.setCode(text(upload.code()));
         course.setTermName(text(upload.termName()));
+        course.setStartsAt(upload.startsAt());
+        course.setEndsAt(upload.endsAt());
         course.setCanvasUrl(Objects.requireNonNullElse(webAddress(upload.canvasUrl()), origin));
         course.setSyllabusHtml(html(upload.syllabusHtml(), origin, course.getSyllabusHtml()));
         course.setSyncedAt(Instant.now());
@@ -91,6 +93,10 @@ public class CourseImportService {
                             html(item.descriptionHtml(), origin, assignment.getDescriptionHtml()));
                     assignment.setDueAt(item.dueAt());
                     assignment.setPoints(item.points());
+                    assignment.setScore(item.score());
+                    assignment.setSubmittedAt(item.submittedAt());
+                    assignment.setMissing(Boolean.TRUE.equals(item.missing()));
+                    assignment.setExcused(Boolean.TRUE.equals(item.excused()));
                     assignment.setUrl(Objects.requireNonNullElse(webAddress(item.url()), courseUrl));
                 });
         merge(pages, course, upload.pages(), Page::new, CourseUpload.PageUpload::canvasId, (page, item) -> {

@@ -215,4 +215,26 @@ class CourseImportApiTests extends CourseTest {
     private int count(String table) {
         return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
     }
+
+    @Test
+    void savesScoresAndTermDatesAndUpdatesThem() throws Exception {
+        Sync sync = startSync(signUp("ada@example.com"), "1");
+        String first = course(true, assignment("5", "Quiz 2", MONDAY), "")
+                .replace("\"points\": 10.5", "\"points\": 10, \"missing\": true")
+                .replace("\"termName\"", "\"startsAt\": \"" + MONDAY + "\", \"endsAt\": \"" + TUESDAY + "\", \"termName\"");
+        filesNeeded(sync, first);
+
+        assertThat(jdbc.queryForMap("SELECT * FROM assignments"))
+                .containsEntry("score", null).containsEntry("missing", true).containsEntry("excused", false);
+        assertThat(column("SELECT to_char(starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') FROM courses"))
+                .containsExactly("2026-12-14");
+        assertThat(column("SELECT to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') FROM courses"))
+                .containsExactly("2026-12-15");
+
+        filesNeeded(sync, first.replace("\"missing\": true", "\"score\": 6, \"submittedAt\": \"" + MONDAY + "\""));
+
+        assertThat(jdbc.queryForMap("SELECT * FROM assignments"))
+                .containsEntry("score", 6.0).containsEntry("missing", false)
+                .extractingByKey("submitted_at").isNotNull();
+    }
 }
