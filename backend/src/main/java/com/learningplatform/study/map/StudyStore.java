@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -74,6 +73,7 @@ class StudyStore {
     private final JdbcClient jdbc;
     private final JsonMapper json;
     private final Clock clock;
+    private final ModuleLists moduleLists;
 
     Optional<Item> nextItem() {
         return jdbc.sql(UNREAD + """
@@ -225,31 +225,10 @@ class StudyStore {
 
     record Assignment(UUID id, Work work, String linkedVersion) {}
 
-    private record ModuleOf(UUID itemId, UUID moduleId) {}
-
     private record TopicOf(UUID itemId, UUID id, String name) {}
 
-    private Map<UUID, Set<UUID>> modules(UUID courseId) {
-        // Canvas lists quizzes and discussions under IDs of their own, so those are found by their title.
-        return jdbc.sql("""
-                WITH listed AS (
-                  SELECT i.type, i.content_id, i.title, m.id AS module_id FROM module_items i
-                  JOIN course_modules m ON m.id = i.module_id WHERE m.course_id = :course
-                )
-                SELECT f.id AS item_id, l.module_id FROM course_files f JOIN listed l
-                  ON l.type = 'File' AND l.content_id = f.canvas_id WHERE f.course_id = :course
-                UNION SELECT p.id, l.module_id FROM pages p JOIN listed l
-                  ON l.type = 'Page' AND l.content_id = p.canvas_id WHERE p.course_id = :course
-                UNION SELECT a.id, l.module_id FROM assignments a JOIN listed l
-                  ON l.type = 'Assignment' AND l.content_id = a.canvas_id
-                  OR l.type IN ('Quiz', 'Discussion') AND l.title = a.name WHERE a.course_id = :course
-                """).param("course", courseId).query(ModuleOf.class).stream()
-                .collect(Collectors.groupingBy(ModuleOf::itemId,
-                        Collectors.mapping(ModuleOf::moduleId, Collectors.toCollection(TreeSet::new))));
-    }
-
     List<Assignment> assignments(UUID courseId) {
-        Map<UUID, Set<UUID>> modules = modules(courseId);
+        Map<UUID, Set<UUID>> modules = moduleLists.of(courseId);
         return jdbc.sql("""
                 SELECT id, name, description_html, linked_version FROM assignments WHERE course_id = :course
                 ORDER BY due_at DESC NULLS LAST, name, id
@@ -262,7 +241,7 @@ class StudyStore {
 
     /** The files and pages of a class, in a fixed order. */
     List<Material> materials(UUID courseId) {
-        Map<UUID, Set<UUID>> modules = modules(courseId);
+        Map<UUID, Set<UUID>> modules = moduleLists.of(courseId);
         Map<UUID, List<Topic>> topics = jdbc.sql("""
                 SELECT r.item_id, t.id, t.name FROM topics t JOIN topic_sources s ON s.topic_id = t.id
                 JOIN item_readings r ON r.id = s.reading_id WHERE t.course_id = :course ORDER BY t.name
