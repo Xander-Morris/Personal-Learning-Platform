@@ -1,0 +1,191 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { CANVAS, fakeCanvas, loggedOut, refused } from '../test/fakeCanvas.ts'
+import { CanvasClient } from './client.ts'
+import { listCourses, readCourse } from './reader.ts'
+
+const client = () => new CanvasClient(CANVAS, async () => {})
+const now = new Date('2026-12-21T12:00:00Z')
+
+afterEach(() => vi.unstubAllGlobals())
+
+const file = (id: string, more = {}) => ({
+  id,
+  display_name: `File ${id}.pdf`,
+  'content-type': 'application/pdf',
+  size: 100,
+  updated_at: '2026-12-01T00:00:00Z',
+  url: `${CANVAS}/files/${id}/download?verifier=v`,
+  ...more,
+})
+
+const page = (id: string, slug: string, body = '') => ({
+  page_id: id,
+  url: slug,
+  title: `Page ${id}`,
+  body,
+  html_url: `${CANVAS}/courses/1/pages/${slug}`,
+  updated_at: null,
+})
+
+/** A class that refuses its Files and Pages lists, like most in the real test. */
+const typical = {
+  'courses/1': {
+    id: '1',
+    name: 'Calculus I',
+    course_code: 'MAT 265',
+    term: { name: 'Spring 2027' },
+    syllabus_body: '<a href="/courses/1/files/10">Syllabus</a>',
+  },
+  'courses/1/modules': [
+    {
+      id: '50',
+      name: 'Week 1',
+      position: 1,
+      items: [
+        { id: '51', title: 'Slides', type: 'File', content_id: '11', html_url: `${CANVAS}/m/51`, position: 1, indent: 0 },
+        { id: '52', title: 'Notes', type: 'Page', page_url: 'notes', html_url: `${CANVAS}/m/52`, position: 2, indent: 1 },
+        { id: '53', title: 'Video', type: 'ExternalUrl', external_url: 'https://video.example.com', position: 3, indent: 0 },
+      ],
+    },
+  ],
+  'courses/1/assignments': [
+    {
+      id: '60',
+      name: 'Homework',
+      description: '<a href="/courses/1/files/11">Same slides</a><a href="/courses/1/files/12">Data</a>',
+      due_at: null,
+      points_possible: 10,
+      html_url: `${CANVAS}/courses/1/assignments/60`,
+    },
+  ],
+  'courses/1/discussion_topics': [
+    { id: '70', title: 'Hi', message: '<a href="/courses/1/files/13">x</a>', posted_at: '2026-12-01T00:00:00Z', html_url: `${CANVAS}/a/70` },
+  ],
+  'courses/1/pages': refused(404),
+  'courses/1/files': refused(403),
+  'courses/1/pages/notes': page('80', 'notes', '<a href="/courses/1/pages/more">More</a>'),
+  'courses/1/pages/more': page('81', 'more', '<a href="/courses/1/files/14">x</a><a href="/courses/1/pages/notes">Back</a>'),
+  ...Object.fromEntries(['10', '11', '12', '13', '14'].map((id) => [`courses/1/files/${id}`, file(id)])),
+}
+
+test('suggests only classes that have not ended', async () => {
+  const course = (id: string, end_at: string | null, termEnd: string | null) => ({
+    id, name: `Class ${id}`, course_code: `C${id}`, end_at, term: { name: 'Term', end_at: termEnd },
+  })
+  fakeCanvas({
+    courses: [
+      course('1', null, '2027-05-01T00:00:00Z'),
+      course('2', null, '2025-05-01T00:00:00Z'),
+      course('3', null, null),
+      course('4', '2026-12-01T00:00:00Z', '2027-05-01T00:00:00Z'),
+      { id: '5', access_restricted_by_date: true },
+    ],
+  })
+
+  const courses = await listCourses(client(), now)
+
+  expect(courses.map(({ canvasId, suggested }) => [canvasId, suggested])).toEqual([
+    ['1', true], ['2', false], ['3', false], ['4', false],
+  ])
+  expect(courses[0]).toMatchObject({ name: 'Class 1', code: 'C1', termName: 'Term' })
+})
+
+test('reports a class list it could not read', async () => {
+  fakeCanvas({ courses: refused() })
+
+  await expect(listCourses(client(), now)).rejects.toMatchObject({ reason: 'refused' })
+})
+
+test('finds files and pages in a class that hides its lists', async () => {
+  fakeCanvas(typical)
+
+  const { upload, downloads, skipped } = await readCourse(client(), '1')
+
+  expect(upload).toMatchObject({ name: 'Calculus I', code: 'MAT 265', termName: 'Spring 2027', canvasUrl: `${CANVAS}/courses/1` })
+  expect(upload.files.items.map((item) => item.canvasId).sort()).toEqual(['10', '11', '12', '13', '14'])
+  expect(upload.pages.items.map((item) => item.canvasId).sort()).toEqual(['80', '81'])
+  expect(upload.files.complete).toBe(false)
+  expect(upload.pages.complete).toBe(false)
+  expect(upload.modules.complete).toBe(true)
+  expect(downloads['11']).toBe(`${CANVAS}/files/11/download?verifier=v`)
+  expect(Object.keys(downloads)).toHaveLength(5)
+  expect(skipped).toEqual([])
+})
+
+test('describes modules, assignments and announcements', async () => {
+  fakeCanvas(typical)
+
+  const { upload } = await readCourse(client(), '1')
+
+  expect(upload.modules.items[0].items).toEqual([
+    { canvasId: '51', title: 'Slides', type: 'File', contentId: '11', url: `${CANVAS}/m/51`, position: 1, indent: 0 },
+    { canvasId: '52', title: 'Notes', type: 'Page', contentId: '80', url: `${CANVAS}/m/52`, position: 2, indent: 1 },
+    { canvasId: '53', title: 'Video', type: 'ExternalUrl', contentId: null, url: 'https://video.example.com', position: 3, indent: 0 },
+  ])
+  expect(upload.assignments.items[0]).toMatchObject({ canvasId: '60', name: 'Homework', dueAt: null, points: 10 })
+  expect(upload.announcements.items[0]).toMatchObject({ canvasId: '70', title: 'Hi', postedAt: '2026-12-01T00:00:00Z' })
+  expect(upload.files.items[0]).toMatchObject({ name: 'File 10.pdf', size: 100, url: `${CANVAS}/courses/1/files/10` })
+})
+
+test('uses the lists when the class allows them', async () => {
+  const requests = fakeCanvas({ ...typical, 'courses/1/files': [file('11'), file('90')], 'courses/1/pages': [page('80', 'notes')] })
+
+  const { upload } = await readCourse(client(), '1')
+
+  expect(upload.files.complete).toBe(true)
+  expect(upload.pages.complete).toBe(true)
+  expect(upload.files.items.map((item) => item.canvasId)).toContain('90')
+  expect(requests.filter(({ url }) => url.endsWith('/files/11'))).toHaveLength(0)
+})
+
+test('fetches the items of a module that is too long to be listed whole', async () => {
+  fakeCanvas({
+    ...typical,
+    'courses/1/modules': [{ id: '50', name: 'Week 1', position: 1 }],
+    'courses/1/modules/50/items': [{ id: '51', title: 'Slides', type: 'File', content_id: '11', position: 1, indent: 0 }],
+  })
+
+  const { upload } = await readCourse(client(), '1')
+
+  expect(upload.modules.items[0].items).toHaveLength(1)
+})
+
+test('lists what could not be opened, and keeps the rest', async () => {
+  fakeCanvas({
+    ...typical,
+    'courses/1/files/11': refused(403),
+    'courses/1/files/12': file('12', { locked_for_user: true, url: '' }),
+    'courses/1/files/13': file('13', { size: 104857601 }),
+    'courses/1/pages/more': refused(404),
+  })
+
+  const { upload, downloads, skipped } = await readCourse(client(), '1')
+
+  expect(skipped).toHaveLength(4)
+  expect(skipped).toEqual(
+    expect.arrayContaining([
+      { part: 'Slides', reason: 'Canvas refused access' },
+      { part: 'File 12.pdf', reason: 'Locked in Canvas' },
+      { part: 'File 13.pdf', reason: 'Larger than 100 MB' },
+      { part: 'Page "more"', reason: 'Canvas could not find it' },
+    ]),
+  )
+  // Locked and large files are still shown, with a link to Canvas.
+  expect(upload.files.items.map((item) => item.canvasId).sort()).toEqual(['10', '12', '13'])
+  expect(Object.keys(downloads)).toEqual(['10'])
+})
+
+test('reports a refused main section, and does not call it complete', async () => {
+  fakeCanvas({ ...typical, 'courses/1/assignments': refused() })
+
+  const { upload, skipped } = await readCourse(client(), '1')
+
+  expect(upload.assignments).toEqual({ complete: false, items: [] })
+  expect(skipped).toEqual([{ part: 'Assignments', reason: 'Canvas refused access' }])
+})
+
+test('stops at once when the login has ended', async () => {
+  fakeCanvas({ ...typical, 'courses/1/files/12': loggedOut })
+
+  await expect(readCourse(client(), '1')).rejects.toMatchObject({ reason: 'logged-out' })
+})

@@ -1,0 +1,21 @@
+{
+  "name": "learning-platform-extension",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && node scripts/package.mjs",
+    "lint": "oxlint",
+    "test": "node ../frontend/scripts/test.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "fflate": "^0.8.4",
+    "jsdom": "^31.3.0",
+    "oxlint": "^1.99.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

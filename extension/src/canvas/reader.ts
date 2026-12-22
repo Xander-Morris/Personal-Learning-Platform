@@ -1,0 +1,324 @@
+import type { CourseChoice } from '../../../shared/extension-messages.ts'
+import { CanvasError, type CanvasClient, type CanvasList, type CanvasProblem } from './client.ts'
+import { findLinks } from './links.ts'
+import type { CourseUpload, FileUpload, ModuleUpload, PageUpload } from './upload.ts'
+
+/** The backend has the same limit, in application.properties. */
+const MAX_FILE_BYTES = 100 * 1024 * 1024
+
+const REASONS: Record<CanvasProblem, string> = {
+  refused: 'Canvas refused access',
+  'not-found': 'Canvas could not find it',
+  unreachable: 'It could not be downloaded',
+  unexpected: 'Canvas sent an answer that made no sense',
+  'logged-out': 'You are logged out of Canvas',
+}
+
+export interface Skipped {
+  part: string
+  reason: string
+}
+
+export interface CourseReading {
+  upload: CourseUpload
+  /** Where to download each file, by its Canvas ID. */
+  downloads: Record<string, string>
+  skipped: Skipped[]
+}
+
+// The parts of Canvas's answers that are used here.
+interface CanvasCourse {
+  id: string
+  name?: string
+  course_code?: string
+  end_at?: string | null
+  term?: { name?: string; end_at?: string | null }
+  syllabus_body?: string | null
+}
+interface CanvasModuleItem {
+  id: string
+  title: string
+  type: string
+  content_id?: string
+  page_url?: string
+  html_url?: string
+  external_url?: string
+  position: number
+  indent?: number
+}
+interface CanvasModule {
+  id: string
+  name: string
+  position: number
+  items?: CanvasModuleItem[]
+}
+interface CanvasAssignment {
+  id: string
+  name: string
+  description?: string | null
+  due_at?: string | null
+  points_possible?: number | null
+  html_url: string
+}
+interface CanvasAnnouncement {
+  id: string
+  title: string
+  message?: string | null
+  posted_at?: string | null
+  html_url: string
+}
+interface CanvasPage {
+  page_id: string
+  url: string
+  title: string
+  body?: string | null
+  html_url: string
+  updated_at?: string | null
+  locked_for_user?: boolean
+}
+interface CanvasFile {
+  id: string
+  display_name: string
+  'content-type'?: string
+  size?: number
+  updated_at?: string | null
+  url?: string
+  locked_for_user?: boolean
+}
+
+export function describeProblem(error: unknown): string {
+  return error instanceof CanvasError ? REASONS[error.reason] : 'Something went wrong'
+}
+
+export async function listCourses(client: CanvasClient, now: Date): Promise<CourseChoice[]> {
+  const { items, problem } = await client.list<CanvasCourse>('courses?enrollment_state=active&include[]=term&per_page=50')
+  if (problem && items.length === 0) throw new CanvasError(problem)
+
+  return items
+    // Canvas sends only an ID for a class that is closed to you.
+    .filter((course) => course.name)
+    .map((course) => {
+      const end = course.end_at ?? course.term?.end_at
+      return {
+        canvasId: course.id,
+        name: course.name!,
+        code: course.course_code ?? '',
+        termName: course.term?.name ?? null,
+        suggested: !!end && new Date(end) > now,
+      }
+    })
+}
+
+/**
+ * Reads one class. Many classes hide their full lists of files and pages, so both are also
+ * collected from the modules and from links in everything that was read.
+ */
+export async function readCourse(client: CanvasClient, canvasId: string): Promise<CourseReading> {
+  const base = `courses/${canvasId}`
+  const courseUrl = `${client.origin}/${base}`
+  const skipped: Skipped[] = []
+
+  const course = await client.get<CanvasCourse>(`${base}?include[]=syllabus_body&include[]=term`)
+  const [modules, assignments, announcements, pageList, fileList] = await Promise.all([
+    readModules(client, base, skipped),
+    client.list<CanvasAssignment>(`${base}/assignments?per_page=50`),
+    client.list<CanvasAnnouncement>(`${base}/discussion_topics?only_announcements=true&per_page=50`),
+    client.list<CanvasPage>(`${base}/pages?include[]=body&per_page=50`),
+    client.list<CanvasFile>(`${base}/files?per_page=50`),
+  ])
+  reportSection('Modules', modules, skipped)
+  reportSection('Assignments', assignments, skipped)
+  reportSection('Announcements', announcements, skipped)
+
+  // What to look for, with a name to show if it can't be opened.
+  const fileNames = new Map<string, string>()
+  const pageNames = new Map<string, string>()
+  const collect = (html?: string | null) => {
+    const { fileIds, pageSlugs } = findLinks(html ?? '', canvasId)
+    for (const id of fileIds) if (!fileNames.has(id)) fileNames.set(id, `Linked file ${id}`)
+    for (const slug of pageSlugs) if (!pageNames.has(slug)) pageNames.set(slug, `Page "${slug}"`)
+  }
+  collect(course.syllabus_body)
+  for (const item of modules.items.flatMap((module) => module.items ?? [])) {
+    if (item.type === 'File' && item.content_id) fileNames.set(item.content_id, item.title)
+    if (item.type === 'Page' && item.page_url) pageNames.set(item.page_url, item.title)
+  }
+  for (const { description } of assignments.items) collect(description)
+  for (const { message } of announcements.items) collect(message)
+
+  const pages = await readPages(client, base, pageList.items, pageNames, collect, skipped)
+  const files = await readFiles(client, base, fileList.items, fileNames, skipped)
+
+  return {
+    upload: {
+      name: course.name ?? canvasId,
+      code: course.course_code ?? '',
+      termName: course.term?.name ?? null,
+      canvasUrl: courseUrl,
+      syllabusHtml: course.syllabus_body ?? null,
+      modules: { complete: modules.complete, items: modules.items.map((module) => toModule(module, pages)) },
+      assignments: {
+        complete: assignments.complete,
+        items: assignments.items.map((item) => ({
+          canvasId: item.id,
+          name: item.name,
+          descriptionHtml: item.description ?? null,
+          dueAt: item.due_at ?? null,
+          points: item.points_possible ?? null,
+          url: item.html_url,
+        })),
+      },
+      pages: { complete: pageList.complete, items: [...new Set(pages.values())].map(toPage) },
+      announcements: {
+        complete: announcements.complete,
+        items: announcements.items.map((item) => ({
+          canvasId: item.id,
+          title: item.title,
+          bodyHtml: item.message ?? null,
+          postedAt: item.posted_at ?? null,
+          url: item.html_url,
+        })),
+      },
+      files: { complete: fileList.complete, items: files.map((file) => toFile(file, courseUrl)) },
+    },
+    downloads: Object.fromEntries(
+      files.filter((file) => !whyNotDownloaded(file)).map((file) => [file.id, file.url!]),
+    ),
+    skipped,
+  }
+}
+
+async function readModules(client: CanvasClient, base: string, skipped: Skipped[]): Promise<CanvasList<CanvasModule>> {
+  const modules = await client.list<CanvasModule>(`${base}/modules?include[]=items&per_page=50`)
+  // Canvas leaves the items out of a very long module.
+  await Promise.all(
+    modules.items
+      .filter((module) => !module.items)
+      .map(async (module) => {
+        const items = await client.list<CanvasModuleItem>(`${base}/modules/${module.id}/items?per_page=50`)
+        module.items = items.items
+        reportSection(module.name, items, skipped)
+      }),
+  )
+  return modules
+}
+
+/** Returns pages by the name in their address. Pages can link to more pages, so it repeats until none are new. */
+async function readPages(
+  client: CanvasClient,
+  base: string,
+  listed: CanvasPage[],
+  names: Map<string, string>,
+  collect: (html?: string | null) => void,
+  skipped: Skipped[],
+) {
+  const pages = new Map<string, CanvasPage>()
+  const tried = new Set<string>()
+  for (const page of listed) {
+    // Some Canvas versions leave the text out of the list, so fetch those pages one by one.
+    if (page.body === undefined) names.set(page.url, page.title)
+    else {
+      pages.set(page.url, page)
+      tried.add(page.url)
+      collect(page.body)
+    }
+  }
+
+  for (;;) {
+    const wanted = [...names].filter(([slug]) => !tried.has(slug))
+    if (wanted.length === 0) return pages
+    await Promise.all(
+      wanted.map(async ([slug, name]) => {
+        tried.add(slug)
+        const page = await attempt(name, skipped, () =>
+          client.get<CanvasPage>(`${base}/pages/${encodeURIComponent(slug)}`),
+        )
+        if (!page) return
+        if (page.locked_for_user) skipped.push({ part: page.title, reason: 'Locked in Canvas' })
+        // An old address can lead to a page that has since been renamed.
+        const known = [...pages.values()].find((other) => other.page_id === page.page_id)
+        pages.set(slug, known ?? page)
+        collect(page.body)
+      }),
+    )
+  }
+}
+
+async function readFiles(
+  client: CanvasClient,
+  base: string,
+  listed: CanvasFile[],
+  names: Map<string, string>,
+  skipped: Skipped[],
+) {
+  const files = new Map(listed.map((file) => [file.id, file]))
+  const found = await Promise.all(
+    [...names]
+      .filter(([id]) => !files.has(id))
+      .map(([id, name]) => attempt(name, skipped, () => client.get<CanvasFile>(`${base}/files/${id}`))),
+  )
+  for (const file of found) if (file) files.set(file.id, file)
+
+  for (const file of files.values()) {
+    const reason = whyNotDownloaded(file)
+    if (reason) skipped.push({ part: file.display_name, reason })
+  }
+  return [...files.values()]
+}
+
+/** One thing that can't be opened shouldn't stop the rest, but a lost login should. */
+async function attempt<T>(part: string, skipped: Skipped[], read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read()
+  } catch (error) {
+    if (!(error instanceof CanvasError) || error.reason === 'logged-out') throw error
+    skipped.push({ part, reason: describeProblem(error) })
+  }
+}
+
+function reportSection(part: string, { problem }: CanvasList<unknown>, skipped: Skipped[]) {
+  if (problem) skipped.push({ part, reason: REASONS[problem] })
+}
+
+function whyNotDownloaded(file: CanvasFile) {
+  if (file.locked_for_user || !file.url) return 'Locked in Canvas'
+  if ((file.size ?? 0) > MAX_FILE_BYTES) return 'Larger than 100 MB'
+}
+
+function toModule(module: CanvasModule, pages: Map<string, CanvasPage>): ModuleUpload {
+  return {
+    canvasId: module.id,
+    name: module.name,
+    position: module.position,
+    items: (module.items ?? []).map((item) => ({
+      canvasId: item.id,
+      title: item.title,
+      type: item.type,
+      contentId: (item.page_url ? pages.get(item.page_url)?.page_id : item.content_id) ?? null,
+      url: item.external_url ?? item.html_url ?? null,
+      position: item.position,
+      indent: item.indent ?? 0,
+    })),
+  }
+}
+
+function toPage(page: CanvasPage): PageUpload {
+  return {
+    canvasId: page.page_id,
+    title: page.title,
+    bodyHtml: page.body ?? null,
+    url: page.html_url,
+    updatedAt: page.updated_at ?? null,
+  }
+}
+
+function toFile(file: CanvasFile, courseUrl: string): FileUpload {
+  return {
+    canvasId: file.id,
+    name: file.display_name,
+    contentType: file['content-type'] ?? null,
+    size: file.size ?? 0,
+    updatedAt: file.updated_at ?? null,
+    url: `${courseUrl}/files/${file.id}`,
+  }
+}
