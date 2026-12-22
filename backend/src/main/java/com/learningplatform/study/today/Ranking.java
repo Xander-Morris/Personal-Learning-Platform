@@ -129,6 +129,7 @@ final class Ranking {
                 .sorted(Comparator.<Topic, LocalDate>comparing(topic -> nextWork(topic).map(Work::dueOn).orElse(null),
                                 Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Topic::taughtOn, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(this::weight, Comparator.reverseOrder())
                         .thenComparing(Topic::name))
                 .limit(MAX_ITEMS).map(topic -> item(topic, learnReason(topic))).toList();
     }
@@ -144,10 +145,14 @@ final class Ranking {
 
     // Review
 
+    /** The most reasons first. A comprehensive exam gives every topic the same one, so then the most used topics. */
     private List<TopicItem> reviewItems(Map<Topic, List<Reason>> topics) {
         return topics.entrySet().stream()
                 .sorted(Comparator.<Map.Entry<Topic, List<Reason>>>comparingInt(
                                 entry -> entry.getValue().stream().mapToInt(Reason::strength).sum()).reversed()
+                        .thenComparing(entry -> nextExam(entry.getKey()).map(Exam::date).orElse(null),
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(entry -> weight(entry.getKey()), Comparator.reverseOrder())
                         .thenComparing(entry -> entry.getKey().name()))
                 .limit(MAX_ITEMS)
                 .map(entry -> item(entry.getKey(), entry.getValue().stream().map(Reason::text).distinct()
@@ -181,11 +186,14 @@ final class Ranking {
     }
 
     private Optional<Reason> exam(Topic topic) {
+        return nextExam(topic).map(exam -> new Reason("exam:" + exam.date(), 2, exam.name() + " is " + when(exam.date())
+                + (exam.source() == null ? "." : ", according to “" + exam.source() + "”.")));
+    }
+
+    private Optional<Exam> nextExam(Topic topic) {
         List<Exam> exams = snapshot.exams().getOrDefault(topic.courseId(), List.of());
         return exams.stream().filter(exam -> isBetween(exam.date(), 0, SOON_DAYS) && covers(exam, exams, topic))
-                .min(Comparator.comparing(Exam::date))
-                .map(exam -> new Reason("exam:" + exam.date(), 2, exam.name() + " is " + when(exam.date())
-                        + (exam.source() == null ? "." : ", according to “" + exam.source() + "”.")));
+                .min(Comparator.comparing(Exam::date));
     }
 
     /** A final covers everything. Any other exam covers what was taught since the one before it. */
@@ -218,6 +226,11 @@ final class Ranking {
             keys.add("new");
         }
         return keys;
+    }
+
+    /** How much of the class a topic is in: the places that teach it and the work that uses it. */
+    private int weight(Topic topic) {
+        return topic.sources().size() + workByTopic.getOrDefault(topic.id(), List.of()).size();
     }
 
     private Stream<Work> uses(Topic topic) {

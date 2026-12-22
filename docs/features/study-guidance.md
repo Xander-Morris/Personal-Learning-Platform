@@ -16,7 +16,9 @@ Without Ollama, **Do next** still works from deadlines. Topics need the model.
 |---|---|---|
 | **Do next** | Work that is due within 7 days, or that Canvas marks as missing from the last 14 days | Due date, then points |
 | **Learn this week** | Topics that work due within 14 days uses, or that were first taught in the last 14 days | Topics needed soonest first |
-| **Review** | Topics with at least one reason below | Number and strength of the reasons |
+| **Review** | Topics with at least one reason below | Number and strength of the reasons, then the nearest exam |
+
+Topics that are still equal are ordered by how much of the class they are in: the files and pages that teach them, plus the work that uses them. This matters most before a final, which covers everything.
 
 Each part shows at most five items. A topic is in one part only: Learn while it is new, otherwise Review.
 

@@ -233,6 +233,36 @@ class RankingTests {
     }
 
     @Test
+    void reviewsWhatTheClassUsesMostWhenReasonsAreEqual() {
+        exams.add(new Exam("Final Exam", TODAY.plusDays(5), null));
+        topic("A rare one", -40, source("a"));
+        topic("Taught twice", -40, source("a"), source("b"));
+        UUID used = topic("Used twice", -40, source("a"));
+        work("Homework 1", -30, used);
+        work("Homework 2", -29, used);
+        assertThat(review()).containsExactly("Used twice", "Taught twice", "A rare one");
+    }
+
+    @Test
+    void reviewsForTheNearestExamFirst() {
+        UUID other = UUID.randomUUID();
+        topics.add(new Topic(UUID.randomUUID(), other, "CSE", "Loops", TODAY.minusDays(40),
+                List.of(source("a"), source("b")), List.of()));
+        topic("Matrices", -40, source("a"));
+        exams.add(new Exam("Final Exam", TODAY.plusDays(5), null));
+        var snapshot = new Snapshot(work, topics, Map.of(COURSE, exams,
+                other, List.of(new Exam("Final Exam", TODAY.plusDays(12), null))), Set.of(), Map.of());
+        assertThat(names(Ranking.rank(snapshot, TODAY).review().stream())).containsExactly("Matrices", "Loops");
+    }
+
+    @Test
+    void learnsWhatTheClassUsesMostWhenEquallyNew() {
+        topic("A rare one", -3, source("a"));
+        topic("Taught twice", -3, source("a"), source("b"));
+        assertThat(learn()).containsExactly("Taught twice", "A rare one");
+    }
+
+    @Test
     void showsATopicInOnePartOnly() {
         tipped("New", -3);
         tipped("Known for a while", -17);
@@ -270,6 +300,10 @@ class RankingTests {
 
     private UUID topic(String name, Integer taught, Source... sources) {
         return topic(name, taught, List.of(), sources);
+    }
+
+    private static Source source(String url) {
+        return new Source(url, List.of(1), url);
     }
 
     private void tipped(String name, int taught) {
