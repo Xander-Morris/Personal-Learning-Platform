@@ -100,19 +100,33 @@ export async function listCourses(client: CanvasClient, now: Date): Promise<Cour
   const { items, problem } = await client.list<CanvasCourse>('courses?enrollment_state=active&include[]=term&per_page=50')
   if (problem && items.length === 0) throw new CanvasError(problem)
 
-  return items
-    // Canvas sends only an ID for a class that is closed to you.
-    .filter((course) => course.name)
-    .map((course) => {
-      const end = course.end_at ?? course.term?.end_at
-      return {
-        canvasId: course.id,
-        name: course.name!,
-        code: course.course_code ?? '',
-        termName: course.term?.name ?? null,
-        suggested: !!end && new Date(end) > now,
-      }
-    })
+  return Promise.all(
+    items
+      // Canvas sends only an ID for a class that is closed to you.
+      .filter((course) => course.name)
+      .map(async (course) => {
+        const end = course.end_at ?? course.term?.end_at
+        return {
+          canvasId: course.id,
+          name: course.name!,
+          code: course.course_code ?? '',
+          termName: course.term?.name ?? null,
+          current: end ? new Date(end) > now : await hasRecentWork(client, course.id, now),
+        }
+      }),
+  )
+}
+
+/** Decides for a class without an end date: is anything due from 30 days ago onwards? */
+async function hasRecentWork(client: CanvasClient, canvasId: string, now: Date) {
+  const day = (offset: number) => new Date(now.getTime() + offset * 86_400_000).toISOString().slice(0, 10)
+  const query = `type=assignment&context_codes[]=course_${canvasId}&start_date=${day(-30)}&end_date=${day(365)}&per_page=1`
+  try {
+    return (await client.get<unknown[]>(`calendar_events?${query}`)).length > 0
+  } catch (error) {
+    if (error instanceof CanvasError && error.reason !== 'logged-out') return false
+    throw error
+  }
 }
 
 /**

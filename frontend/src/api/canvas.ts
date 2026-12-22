@@ -20,6 +20,12 @@ export interface CanvasSync {
 export interface Canvas {
   origin: string | null
   latestSync: CanvasSync | null
+  /** Classes switched on or off by hand. */
+  choices: { canvasOrigin: string; canvasId: string; included: boolean }[]
+}
+
+export async function chooseClass(canvasOrigin: string, canvasId: string, included: boolean) {
+  await request('PUT', `/api/canvas/choices/${encodeURIComponent(canvasId)}`, { canvasOrigin, included })
 }
 
 export async function fetchCanvas(): Promise<Canvas> {

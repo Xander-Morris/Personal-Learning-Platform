@@ -5,6 +5,7 @@ import AuthPage from './auth/AuthPage.tsx'
 import CoursePage from './courses/CoursePage.tsx'
 import HomePage from './home/HomePage.tsx'
 import Layout from './Layout.tsx'
+import SettingsPage from './settings/SettingsPage.tsx'
 
 export default function App() {
   const { data: user, error, refetch } = useQuery({
@@ -19,6 +20,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage user={user} />} />
           <Route path="/classes/:courseId/:section?" element={<CoursePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>} />
         </Routes>
       </Layout>

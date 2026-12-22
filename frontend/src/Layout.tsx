@@ -22,6 +22,9 @@ export default function Layout({ user, children }: { user: User; children: React
         </Link>
         <div className="flex items-center gap-5">
           <span className="text-ink-soft">{user.email}</span>
+          <Link to="/settings" className="link">
+            Settings
+          </Link>
           <button type="button" className="link" disabled={logout.isPending} onClick={() => logout.mutate()}>
             Log out
           </button>

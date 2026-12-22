@@ -166,4 +166,16 @@ class CourseApiTests extends CourseTest {
     private static String inDays(int days) {
         return Instant.now().plus(Duration.ofDays(days)).toString();
     }
+
+    @Test
+    void aRemovedClassStaysAwayUntilItIsSwitchedOn() throws Exception {
+        MockHttpSession ada = signUp("ada@example.com");
+        filesNeeded(startSync(ada, "1"), course(true, "", ""));
+
+        perform(delete("/api/courses/" + courseId()).session(ada).with(csrf())).andExpect(status().isNoContent());
+
+        perform(get("/api/canvas").session(ada))
+                .andExpect(jsonPath("$.choices[0].canvasId").value("1"))
+                .andExpect(jsonPath("$.choices[0].included").value(false));
+    }
 }

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.learningplatform.canvas.dto.CanvasResponse;
+import com.learningplatform.canvas.dto.ClassChoiceRequest;
 import com.learningplatform.canvas.dto.FinishRequest;
 import com.learningplatform.canvas.dto.ProgressRequest;
 import com.learningplatform.canvas.dto.StartSyncRequest;
@@ -38,6 +39,7 @@ public class CanvasSyncService {
 
     private final CanvasConnectionRepository connections;
     private final CanvasSyncRepository syncs;
+    private final ClassChoices choices;
     private final UserRepository users;
     private final CourseImportService courseImportService;
 
@@ -45,13 +47,22 @@ public class CanvasSyncService {
     CanvasResponse get(UUID userId) {
         return new CanvasResponse(
                 connections.findByUserId(userId).map(CanvasConnection::getOrigin).orElse(null),
-                syncs.findFirstByUserIdOrderByStartedAtDesc(userId).map(CanvasSyncService::response).orElse(null));
+                syncs.findFirstByUserIdOrderByStartedAtDesc(userId).map(CanvasSyncService::response).orElse(null),
+                choices.of(userId));
     }
 
     @Transactional
     SyncResponse get(UUID userId, UUID syncId) {
         return syncs.findByIdAndUserId(syncId, userId).map(CanvasSyncService::response)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    @Transactional
+    void choose(UUID userId, String canvasId, ClassChoiceRequest request) {
+        if (!users.existsById(userId)) {
+            throw new AccountGoneException();
+        }
+        choices.save(userId, request.canvasOrigin(), canvasId, request.included());
     }
 
     @Transactional
@@ -82,7 +93,7 @@ public class CanvasSyncService {
         return new StartedSync(sync.getId(), token, sync.getExpiresAt());
     }
 
-    /** "Sync now" repeats the latest sync, which must not bring back a class that was removed since. */
+    /** A sync that is still running must not bring back a class that was removed meanwhile. */
     @EventListener
     void on(CourseRemovedEvent event) {
         syncs.findFirstByUserIdOrderByStartedAtDesc(event.userId())

@@ -170,4 +170,31 @@ class CanvasSyncApiTests extends ApiTest {
                   {"courseName": "Calculus", "part": "Old exam.pdf", "reason": "Locked in Canvas"}]}
                 """.formatted(outcome));
     }
+
+    @Test
+    void remembersWhichClassesWereSwitchedOnOrOff() throws Exception {
+        MockHttpSession ada = signUp("ada@example.com");
+
+        choose(ada, "1", false).andExpect(status().isNoContent());
+        choose(ada, "1", true).andExpect(status().isNoContent());
+
+        perform(get("/api/canvas").session(ada))
+                .andExpect(jsonPath("$.choices.length()").value(1))
+                .andExpect(jsonPath("$.choices[0].canvasOrigin").value(CANVAS))
+                .andExpect(jsonPath("$.choices[0].canvasId").value("1"))
+                .andExpect(jsonPath("$.choices[0].included").value(true));
+        perform(get("/api/canvas").session(signUp("bob@example.com")))
+                .andExpect(jsonPath("$.choices.length()").value(0));
+    }
+
+    @Test
+    void refusesAChoiceForSomethingThatIsNotAClass() throws Exception {
+        choose(signUp("ada@example.com"), "abc", true).andExpect(status().isBadRequest());
+    }
+
+    private ResultActions choose(MockHttpSession session, String canvasId, boolean included) throws Exception {
+        return sendJson(put("/api/canvas/choices/" + canvasId).session(session), """
+                {"canvasOrigin": "%s", "included": %s}
+                """.formatted(CANVAS, included));
+    }
 }

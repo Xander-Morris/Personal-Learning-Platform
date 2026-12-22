@@ -60,7 +60,7 @@ export function fakeBackend(answers: Record<string, Answer> = {}) {
   const requests: { request: string; body: unknown }[] = []
   const all: Record<string, Answer> = {
     'GET /api/users/me': { id: '1', email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' },
-    'GET /api/canvas': { origin: null, latestSync: null },
+    'GET /api/canvas': { origin: null, latestSync: null, choices: [] },
     'GET /api/courses': [],
     'GET /api/courses/due-soon': [],
     ...answers,

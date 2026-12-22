@@ -2,10 +2,10 @@ import type { CanvasSync, SyncStatus as Status } from '../api/canvas.ts'
 import { plural } from '../format.ts'
 
 const ENDINGS: Partial<Record<Status, string>> = {
-  LOGGED_OUT: 'You’re logged out of Canvas. Log in there, then sync again.',
-  EXPIRED: 'The sync took too long and stopped. Sync again to get the rest.',
-  REPLACED: 'A newer sync took over.',
-  FAILED: 'The sync stopped because of a problem. What arrived was kept.',
+  LOGGED_OUT: 'You’re logged out of Canvas. Log in there, then press Refresh.',
+  EXPIRED: 'Reading Canvas took too long and stopped. Press Refresh to get the rest.',
+  REPLACED: 'A newer refresh took over.',
+  FAILED: 'Reading Canvas stopped because of a problem. What arrived was kept.',
 }
 
 /** The progress of a running sync, or what is worth knowing about the last one. */

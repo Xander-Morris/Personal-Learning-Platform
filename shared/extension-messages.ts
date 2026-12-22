@@ -5,8 +5,8 @@ export interface CourseChoice {
   name: string
   code: string
   termName: string | null
-  /** The class hasn't ended yet, so it is ticked at first. */
-  suggested: boolean
+  /** The class is running now, so it is read without asking. */
+  current: boolean
 }
 
 export type ToExtension =

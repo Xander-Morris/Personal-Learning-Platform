@@ -1,14 +1,10 @@
 import type { ReactNode } from 'react'
-import ClassChooser from './ClassChooser.tsx'
 import DownloadExtension from './DownloadExtension.tsx'
 import { canRunExtension } from './extension.ts'
 import type { Extension } from './useExtension.ts'
 
 /** Shown until the first classes arrive. Each step opens when the one before it is done. */
-export default function SetupGuide({ extension, lastChoice }: {
-  extension: Extension
-  lastChoice: string[] | null
-}) {
+export default function SetupGuide({ extension }: { extension: Extension }) {
   const { status, canvasOrigin } = extension
   if (status === 'checking') return null
   const isInstalled = status === 'ready'
@@ -42,9 +38,6 @@ export default function SetupGuide({ extension, lastChoice }: {
             Open your school’s Canvas and log in. Click the extension in the toolbar, where it may be behind the
             puzzle piece, and choose “Use this Canvas”. Then come back here.
           </p>
-        </Step>
-        <Step number={3} title="Choose classes and sync" waitsFor={isInstalled && canvasOrigin ? undefined : 2}>
-          <ClassChooser canvasOrigin={canvasOrigin!} lastChoice={lastChoice} />
         </Step>
       </ol>
     </section>

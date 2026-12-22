@@ -68,10 +68,12 @@ const typical = {
   ...Object.fromEntries(['10', '11', '12', '13', '14'].map((id) => [`courses/1/files/${id}`, file(id)])),
 }
 
-test('suggests only classes that have not ended', async () => {
+test('finds the classes that are running now', async () => {
   const course = (id: string, end_at: string | null, termEnd: string | null) => ({
     id, name: `Class ${id}`, course_code: `C${id}`, end_at, term: { name: 'Term', end_at: termEnd },
   })
+  const recentWork = (id: string) =>
+    `calendar_events?type=assignment&context_codes[]=course_${id}&start_date=2026-11-21&end_date=2027-12-21&per_page=1`
   fakeCanvas({
     courses: [
       course('1', null, '2027-05-01T00:00:00Z'),
@@ -79,13 +81,18 @@ test('suggests only classes that have not ended', async () => {
       course('3', null, null),
       course('4', '2026-12-01T00:00:00Z', '2027-05-01T00:00:00Z'),
       { id: '5', access_restricted_by_date: true },
+      course('6', null, null),
+      course('7', null, null),
     ],
+    [recentWork('3')]: [{ id: 'assignment_9' }],
+    [recentWork('6')]: [],
+    [recentWork('7')]: refused(),
   })
 
   const courses = await listCourses(client(), now)
 
-  expect(courses.map(({ canvasId, suggested }) => [canvasId, suggested])).toEqual([
-    ['1', true], ['2', false], ['3', false], ['4', false],
+  expect(courses.map(({ canvasId, current }) => [canvasId, current])).toEqual([
+    ['1', true], ['2', false], ['3', true], ['4', false], ['6', false], ['7', false],
   ])
   expect(courses[0]).toMatchObject({ name: 'Class 1', code: 'C1', termName: 'Term' })
 })
