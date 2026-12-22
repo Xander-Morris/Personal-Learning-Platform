@@ -22,6 +22,16 @@ class TopicMatcherTests {
     }
 
     @Test
+    void ignoresTheOrderAroundAnd() {
+        var model = new FakeModel(question -> "{}");
+
+        assertThat(new TopicMatcher(model).match(List.of("Validation and Verification", "Matrix of a Map"),
+                List.of("Verification & validation")))
+                .containsOnly(entry("Verification & validation", "Validation and Verification"));
+        assertThat(model.questions).isEmpty();
+    }
+
+    @Test
     void doesNotAskWhenThereIsNothingToCompareWith() {
         var model = new FakeModel(question -> "{}");
 

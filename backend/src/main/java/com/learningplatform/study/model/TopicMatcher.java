@@ -74,9 +74,14 @@ public class TopicMatcher {
                 .collect(Collectors.joining("\n"));
     }
 
-    /** Equal for names that differ only in capitals, punctuation or a plural "s". */
+    /** Equal for names that differ only in capitals, punctuation, a plural "s" or the order around "and". */
     private static String form(String name) {
-        return Arrays.stream(name.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+"))
+        return Arrays.stream(name.toLowerCase(Locale.ROOT).split("&|\\band\\b")).map(TopicMatcher::words).sorted()
+                .collect(Collectors.joining(" and "));
+    }
+
+    private static String words(String part) {
+        return Arrays.stream(part.strip().split("[^\\p{L}\\p{N}]+"))
                 .map(word -> word.endsWith("sses") ? word.substring(0, word.length() - 2)
                         : word.matches(".{2,}[^su]s") && !word.endsWith("is") ? word.substring(0, word.length() - 1)
                         : word)
