@@ -25,6 +25,10 @@ DATABASE_URL=postgres://user:password@host/db
 
 **Tests ignore `DATABASE_URL`,** so they can't change real data. You need to run the setup script to run them, even if the app uses a hosted database.
 
+## Course files
+
+`app.storage.folder` is where downloaded course files are kept. By default it is `.learning-platform/files` in your user folder. To move it, set another path in `backend/application-local.properties`, and move the existing files there yourself. Tests use `backend/target/test-files`.
+
 ## Settings with a reason behind them
 
 | Setting | Why |
