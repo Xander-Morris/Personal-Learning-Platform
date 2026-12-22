@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Personal Learning Platform</title>
+    <style>
+      body { width: 18rem; margin: 0; padding: 1rem; font: 15px/1.5 Seravek, 'Gill Sans Nova', Ubuntu, Calibri, sans-serif; color: #1d2b53; background: #f3f6fc; }
+      h1 { margin: 0; font-size: 1rem; }
+      button { width: 100%; padding: 0.6rem; border: 0; border-radius: 4px; font: inherit; font-weight: 600; color: #fff; background: #1d2b53; cursor: pointer; }
+      button:focus-visible, a:focus-visible { outline: 2px solid #1d2b53; outline-offset: 2px; }
+      a { color: inherit; }
+    </style>
+  </head>
+  <body>
+    <h1>Personal Learning Platform</h1>
+    <p id="status" role="status"></p>
+    <button id="connect" type="button" hidden>Use this Canvas</button>
+    <p><a id="site" target="_blank">Open the learning platform</a></p>
+    <script type="module" src="/src/popup.ts"></script>
+  </body>
+</html>

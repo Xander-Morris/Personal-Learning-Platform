@@ -12,7 +12,7 @@ export interface CourseChoice {
 export type ToExtension =
   | { type: 'hello' }
   | { type: 'list-courses' }
-  | { type: 'start-sync'; token: string; courseIds: string[] }
+  | { type: 'start-sync'; token: string; courses: { canvasId: string; name: string }[] }
 
 export type ExtensionProblem = 'logged-out' | 'no-canvas' | 'no-permission' | 'unreachable'
 
