@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import { Route, Routes } from 'react-router'
 import { fetchCurrentUser } from './api/users.ts'
 import AuthPage from './auth/AuthPage.tsx'
+import CoursePage from './courses/CoursePage.tsx'
 import HomePage from './home/HomePage.tsx'
+import Layout from './Layout.tsx'
 
 export default function App() {
   const { data: user, error, refetch } = useQuery({
@@ -10,7 +13,17 @@ export default function App() {
     retry: false,
   })
 
-  if (user) return <HomePage user={user} />
+  if (user) {
+    return (
+      <Layout user={user}>
+        <Routes>
+          <Route path="/" element={<HomePage user={user} />} />
+          <Route path="/classes/:courseId/:section?" element={<CoursePage />} />
+          <Route path="*" element={<h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>} />
+        </Routes>
+      </Layout>
+    )
+  }
   if (user === null) return <AuthPage />
   if (!error) return null
 

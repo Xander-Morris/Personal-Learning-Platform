@@ -9,6 +9,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // Send API calls to the Spring Boot backend, so no CORS setup is needed.
+    // Lets the site use shared/ and the version in extension/package.json.
+    fs: { allow: ['..'] },
     proxy: { '/api': 'http://localhost:8080' },
   },
   test: {

@@ -1,6 +1,7 @@
 package com.learningplatform.canvas;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -44,6 +45,7 @@ class CanvasSyncApiTests extends ApiTest {
                 .andExpect(jsonPath("$.origin").value(CANVAS))
                 .andExpect(jsonPath("$.latestSync.id").value(sync.id()))
                 .andExpect(jsonPath("$.latestSync.status").value("RUNNING"))
+                .andExpect(jsonPath("$.latestSync.courseIds", contains("1", "2")))
                 .andExpect(jsonPath("$.latestSync.coursesTotal").value(2));
     }
 

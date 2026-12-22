@@ -130,8 +130,8 @@ public class CanvasSyncService {
     }
 
     private static SyncResponse response(CanvasSync sync) {
-        return new SyncResponse(sync.getId(), sync.statusAt(Instant.now()), sync.getCourseIds().size(),
-                sync.getCoursesDone(), sync.getFilesTotal(), sync.getFilesDone(), sync.getCurrentStep(),
+        return new SyncResponse(sync.getId(), sync.statusAt(Instant.now()), sync.getCourseIds(),
+                sync.getCourseIds().size(), sync.getCoursesDone(), sync.getFilesTotal(), sync.getFilesDone(), sync.getCurrentStep(),
                 sync.getSkipped(), sync.getStartedAt(), sync.getFinishedAt());
     }
 }

@@ -46,7 +46,7 @@ All of these need a login.
 
 `canvasOrigin` looks like `https://canvas.example.edu`. Starting a sync replaces one that is still running.
 
-A sync has `id`, `status`, `coursesTotal`, `coursesDone`, `filesTotal`, `filesDone`, `currentStep`, `skipped`, `startedAt` and `finishedAt`. Each entry in `skipped` has `courseName`, `part` and `reason`.
+A sync has `id`, `status`, `courseIds`, `coursesTotal`, `coursesDone`, `filesTotal`, `filesDone`, `currentStep`, `skipped`, `startedAt` and `finishedAt`. Each entry in `skipped` has `courseName`, `part` and `reason`.
 
 | Status | Meaning |
 |---|---|

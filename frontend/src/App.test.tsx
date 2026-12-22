@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
 import App from './App.tsx'
 
 const ada = { id: '1', email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' }
@@ -18,6 +19,8 @@ function startBackend({ signedIn = false, registered = true } = {}) {
       document.cookie = 'XSRF-TOKEN=token'
       return state.signedIn ? Response.json(ada) : new Response(null, { status: 401 })
     }
+    if (request === 'GET /api/canvas') return Response.json({ origin: null, latestSync: null })
+    if (request.startsWith('GET /api/courses')) return Response.json([])
     if (new Headers(init.headers).get('X-XSRF-TOKEN') !== 'token') {
       return new Response(null, { status: 403 })
     }
@@ -54,7 +57,9 @@ function startBackend({ signedIn = false, registered = true } = {}) {
 function renderApp() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <App />
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
