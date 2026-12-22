@@ -43,13 +43,13 @@ class TipStore {
         Map<UUID, List<TopicName>> topics = jdbc.sql("""
                 SELECT l.tip_id, t.id, t.name FROM tip_topics l JOIN topics t ON t.id = l.topic_id
                 JOIN tips ON tips.id = l.tip_id WHERE tips.user_id = :user ORDER BY t.name
-                """).param("user", userId).query(TopicOfTip.class).stream()
+                """).param("user", userId).query(TopicOfTip.class).list().stream()
                 .collect(Collectors.groupingBy(TopicOfTip::tipId,
                         Collectors.mapping(topic -> new TopicName(topic.id(), topic.name()), Collectors.toList())));
         return jdbc.sql("""
                 SELECT id, text, matched_at IS NOT NULL AS matched, sorted_at IS NOT NULL AS sorted FROM tips
                 WHERE user_id = :user ORDER BY created_at DESC, id
-                """).param("user", userId).query(Row.class).stream()
+                """).param("user", userId).query(Row.class).list().stream()
                 .map(row -> new Tip(row.id(), row.text(), topics.getOrDefault(row.id(), List.of()), row.matched(),
                         row.sorted())).toList();
     }

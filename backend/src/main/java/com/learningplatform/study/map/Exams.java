@@ -31,7 +31,7 @@ public class Exams {
 
     public List<Exam> of(UUID courseId) {
         Stream<Exam> inCanvas = jdbc.sql("SELECT name, due_at FROM assignments WHERE course_id = :course AND due_at IS NOT NULL")
-                .param("course", courseId).query(Due.class).stream().filter(due -> ExamDates.isExam(due.name()))
+                .param("course", courseId).query(Due.class).list().stream().filter(due -> ExamDates.isExam(due.name()))
                 .map(due -> new Exam(due.name(), LocalDate.ofInstant(due.dueAt().toInstant(), clock.getZone()), null));
         List<Exam> exams = new ArrayList<>(inCanvas.toList());
 

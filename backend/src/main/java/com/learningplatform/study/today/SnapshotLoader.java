@@ -108,7 +108,7 @@ class SnapshotLoader {
                 """).param("courses", courseIds).query((row, number) -> new SourceOf(
                         row.getObject("topic_id", UUID.class), row.getObject("item_id", UUID.class),
                         new Source(row.getString("title"), List.of(json.readValue(row.getString("pages"), Integer[].class)),
-                                row.getString("url")))).stream()
+                                row.getString("url")))).list().stream()
                 .collect(Collectors.groupingBy(SourceOf::topicId));
         Map<UUID, List<UUID>> tips = links("""
                 SELECT l.topic_id AS owner, l.tip_id AS other FROM tip_topics l JOIN tips ON tips.id = l.tip_id
@@ -150,7 +150,7 @@ class SnapshotLoader {
     }
 
     private Map<UUID, List<UUID>> links(String sql, List<UUID> courseIds) {
-        return jdbc.sql(sql).param("courses", courseIds).query(Link.class).stream()
+        return jdbc.sql(sql).param("courses", courseIds).query(Link.class).list().stream()
                 .collect(Collectors.groupingBy(Link::owner, Collectors.mapping(Link::other, Collectors.toList())));
     }
 }

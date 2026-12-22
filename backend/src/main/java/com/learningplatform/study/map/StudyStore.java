@@ -228,7 +228,7 @@ class StudyStore {
         Map<UUID, List<Topic>> topics = jdbc.sql("""
                 SELECT r.item_id, t.id, t.name FROM topics t JOIN topic_sources s ON s.topic_id = t.id
                 JOIN item_readings r ON r.id = s.reading_id WHERE t.course_id = :course ORDER BY t.name
-                """).param("course", courseId).query(TopicOf.class).stream()
+                """).param("course", courseId).query(TopicOf.class).list().stream()
                 .collect(Collectors.groupingBy(TopicOf::itemId,
                         Collectors.mapping(topic -> new Topic(topic.id(), topic.name()), Collectors.toList())));
         return jdbc.sql("""

@@ -34,7 +34,7 @@ public class ModuleLists {
                 UNION SELECT a.id, l.module_id FROM assignments a JOIN listed l
                   ON l.type = 'Assignment' AND l.content_id = a.canvas_id
                   OR l.type IN ('Quiz', 'Discussion') AND l.title = a.name WHERE a.course_id = :course
-                """).param("course", courseId).query(ModuleOf.class).stream()
+                """).param("course", courseId).query(ModuleOf.class).list().stream()
                 .collect(Collectors.groupingBy(ModuleOf::itemId,
                         Collectors.mapping(ModuleOf::moduleId, Collectors.toCollection(TreeSet::new))));
     }
