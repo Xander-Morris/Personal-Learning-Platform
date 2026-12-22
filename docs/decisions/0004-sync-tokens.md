@@ -1,6 +1,6 @@
 # 4. Give each Canvas sync its own token
 
-**Status:** chosen, not built.
+**Status:** in use.
 
 ## Problem
 

@@ -16,7 +16,7 @@ The table is called `users` because `user` is a reserved word in PostgreSQL.
 
 ## Canvas and course tables
 
-Added for [Canvas sync](../designs/2026-12-21-canvas-sync.md).
+Filled by [Canvas sync](../features/canvas-sync.md).
 
 ```mermaid
 erDiagram

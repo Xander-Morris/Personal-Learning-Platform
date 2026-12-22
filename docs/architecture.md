@@ -7,11 +7,17 @@ flowchart LR
     Browser["Website in your browser<br/>React"] -->|"/api requests"| Vite["Vite dev server<br/>port 5173"]
     Vite -->|forwards /api| Backend["Backend<br/>Spring Boot, port 8080"]
     Backend --> DB[("PostgreSQL<br/>port 5432")]
+    Backend --> Files["Course files<br/>local folder"]
+    Browser <-->|messages| Ext["Browser extension"]
+    Ext -->|reads| Canvas["School's Canvas"]
+    Ext -->|"uploads through /api"| Vite
 ```
 
 | Part | Folder | Job |
 |---|---|---|
 | Website | `frontend/` | Shows pages, collects input, keeps fetched data fresh |
+| Extension | `extension/` | Reads classes from Canvas with your own login, and uploads them |
+| Shared types | `shared/` | The messages between the website and the extension |
 | Backend | `backend/` | Checks who you are, applies the rules, reads and writes data |
 | Database | `backend/src/main/resources/db/migration/` | Stores data and enforces basic rules, such as unique emails |
 
@@ -41,13 +47,13 @@ sequenceDiagram
 
 Each layer has one job:
 
-- **Security** (`config/SecurityConfig.java`) turns away requests that aren't allowed. Only creating an account and logging in are open to everyone; new endpoints require a login by default.
+- **Security** (`config/SecurityConfig.java`) turns away requests that aren't allowed. Only creating an account and logging in are open to everyone; new endpoints require a login by default. Uploads from the extension have separate rules in `canvas/UploadSecurityConfig.java`.
 - **Controllers** translate between HTTP and Java, and hold no business rules.
 - **Services** hold the rules, and run each operation in a database transaction.
 - **Repositories** read and write the database.
-- **DTOs** (`user/dto/`) define what may come in and go out. The `User` entity is never returned directly, so a stored password hash can't slip into a response.
+- **DTOs** (the `dto/` folders) define what may come in and go out. The `User` entity is never returned directly, so a stored password hash can't slip into a response.
 
-Backend code is grouped by feature. Everything about users is in `user/`, rather than spread across folders for controllers and services. A new feature gets its own package.
+Backend code is grouped by feature. Users are in `user/`, syncing in `canvas/`, classes in `course/` and file contents in `storage/`, rather than spread across folders for controllers and services. A new feature gets its own package.
 
 ## How errors reach the page
 
@@ -64,11 +70,11 @@ If the backend can't be reached, the page says so and offers to try again.
 
 ## How the website handles data
 
-TanStack Query fetches and caches backend data. The signed-in user is stored under the key `['me']`, and `App.tsx` uses it to choose a page:
+TanStack Query fetches and caches backend data. The signed-in user is stored under the key `['me']`, and `App.tsx` uses it to decide what to show:
 
 | Value | Page |
 |---|---|
-| A user | Home |
+| A user | The page for the address: home, or a class |
 | `null` | Log in |
 | An error | The message, with a "Try again" button |
 
@@ -78,8 +84,7 @@ Nothing about the login is kept in browser storage. After a reload, the website 
 
 These ideas are not built, and may change:
 
-- **Canvas sync** through a browser extension. See the [design](designs/2026-12-21-canvas-sync.md).
 - **Document processing** in the background with a job queue, so large files don't hold up a page.
-- **File storage** outside the database.
+- **Cloud storage** for course files, in place of the local folder.
 - **Search** that combines matching words with matching meaning.
 - **A concept graph** that links ideas to the ones they build on.

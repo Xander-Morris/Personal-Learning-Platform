@@ -1,6 +1,6 @@
 # Design: Canvas sync
 
-**Status:** approved on 2026-12-21, then updated with the results of the Canvas test. Waiting to be built. See the [build plan](2026-12-21-canvas-sync-plan.md).
+**Status:** approved and built on 2026-12-21. Kept as history: [Canvas sync](../features/canvas-sync.md) describes how it works now. See also the [build plan](2026-12-21-canvas-sync-plan.md).
 
 ## Why
 

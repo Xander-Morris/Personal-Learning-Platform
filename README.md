@@ -27,7 +27,9 @@ You need Java 27, Node 22.12 or newer, and PostgreSQL running on port 5432. Run 
 # Creates the databases. Asks for your PostgreSQL admin password.
 powershell -ExecutionPolicy Bypass -File scripts/setup-database.ps1
 
-cd frontend
+cd extension
+npm install
+cd ../frontend
 npm install
 ```
 
@@ -45,7 +47,7 @@ cd frontend
 npm run dev
 ```
 
-Create an account on the page to sign in.
+Create an account on the page to sign in. The home page then guides you through installing the browser extension, which brings in your classes from Canvas.
 
 The backend uses the local database by default. To use another one, set `DATABASE_URL` in `backend/.env`, in either the `postgres://user:password@host/db` or `jdbc:postgresql://` form. Tests always use the local `learning_platform_test` database.
 
@@ -58,6 +60,11 @@ cd backend
 
 ```powershell
 cd frontend
+npm test
+```
+
+```powershell
+cd extension
 npm test
 ```
 

@@ -5,9 +5,9 @@ The Personal Learning Platform turns course materials into a connected learning 
 ## Start here
 
 1. [Architecture](architecture.md): the parts of the system and how a request moves through them
-2. [Accounts](features/accounts.md): the one feature that is finished, followed from screen to database
-3. [Decisions](decisions/README.md): the major choices, their alternatives and their costs
-4. [Canvas sync design](designs/2026-12-21-canvas-sync.md): what is being built next
+2. [Accounts](features/accounts.md): how login works, followed from screen to database
+3. [Canvas sync](features/canvas-sync.md): how classes get here from Canvas
+4. [Decisions](decisions/README.md): the major choices, their alternatives and their costs
 
 ## Look something up
 
@@ -22,7 +22,7 @@ The Personal Learning Platform turns course materials into a connected learning 
 | Part | Status |
 |---|---|
 | Accounts and login | Built |
-| Canvas sync | Designed and tested on the school's Canvas; [planned](designs/2026-12-21-canvas-sync-plan.md) |
+| Canvas sync | Built. Tested with a stand-in Canvas; a full sync of the real one is still to be done |
 | Manual uploads | Planned |
 | Reading and searching materials | Planned |
 | Concepts and how they connect | Planned |

@@ -1,6 +1,6 @@
 # 3. Read Canvas through a browser extension
 
-**Status:** chosen, not built. A [test on the school's Canvas](../designs/2026-12-21-canvas-sync.md#what-the-test-showed) worked on 2026-12-21.
+**Status:** in use. A [test on the school's Canvas](../designs/2026-12-21-canvas-sync.md#what-the-test-showed) worked on 2026-12-21.
 
 ## Problem
 

@@ -1,6 +1,6 @@
 # 5. Keep files outside the database
 
-**Status:** chosen, not built.
+**Status:** in use.
 
 ## Problem
 
