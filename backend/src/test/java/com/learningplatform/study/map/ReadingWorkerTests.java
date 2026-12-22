@@ -184,6 +184,30 @@ class ReadingWorkerTests extends StudyTest {
     }
 
     @Test
+    void linksAssignmentsOnceAllMaterialIsRead() throws Exception {
+        UUID course = course(adaId, "MAT");
+        UUID page = page(course, "Section 6.1", "<p>x</p>");
+        assignment(course, "Homework 6.1", null, at(2));
+        assignment(course, "Essay", "<p>" + "Compare both ways to do it. ".repeat(10) + "</p>", at(3));
+        model.answer(question -> question.text().startsWith("Topics:") ? "{\"numbers\": [0]}" : topics("Limits"));
+
+        worker.work();
+        worker.work();
+
+        String links = """
+                SELECT a.name || ': ' || t.name FROM assignment_topics l JOIN assignments a ON a.id = assignment_id
+                JOIN topics t ON t.id = topic_id ORDER BY 1
+                """;
+        assertThat(strings(links)).containsExactly("Essay: Limits", "Homework 6.1: Limits");
+        assertThat(titles()).filteredOn("Topics:"::equals).hasSize(1);
+
+        jdbc.update("UPDATE pages SET body_html = '<p>New</p>' WHERE id = ?", page);
+        model.answer(question -> question.text().startsWith("Topics:") ? NOTHING : topics("Integrals"));
+        worker.work();
+        assertThat(strings(links)).containsExactly("Homework 6.1: Integrals");
+    }
+
+    @Test
     void listsFilesWithoutText() throws Exception {
         UUID course = course(adaId, "MAT");
         file(course, "Scan.docx", "");

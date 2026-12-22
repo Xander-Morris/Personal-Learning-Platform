@@ -3,8 +3,12 @@ package com.learningplatform.study.map;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.learningplatform.canvas.SyncFinishedEvent;
 import com.learningplatform.study.CurrentClasses;
-import com.learningplatform.study.model.FoundExam;
+import com.learningplatform.study.map.AssignmentLinker.Material;
+import com.learningplatform.study.map.AssignmentLinker.Topic;
+import com.learningplatform.study.map.AssignmentLinker.Work;
 import com.learningplatform.study.model.FoundTopic;
 import com.learningplatform.user.AccountGoneException;
 
@@ -115,7 +121,7 @@ class StudyStore {
 
     /** Replaces what an earlier version of the item gave. Topics that are found again stay, and so do their tips. */
     @Transactional
-    void save(Item item, List<FoundTopic> topics, List<FoundExam> exams) {
+    void save(Item item, List<FoundTopic> topics, List<DatedExam> exams) {
         Optional<UUID> reading = record(item, "DONE");
         if (reading.isEmpty()) {
             return;
@@ -134,6 +140,13 @@ class StudyStore {
                     INSERT INTO topic_sources (topic_id, reading_id, pages) VALUES (:topic, :reading, CAST(:pages AS JSONB))
                     """).param("topic", topicId).param("reading", reading.get())
                     .param("pages", json.writeValueAsString(topic.pages())).update();
+        }
+        for (DatedExam exam : exams) {
+            jdbc.sql("""
+                    INSERT INTO exams (id, reading_id, name, exam_date, sentence)
+                    VALUES (gen_random_uuid(), :reading, :name, :date, :sentence)
+                    """).param("reading", reading.get()).param("name", exam.name()).param("date", exam.date())
+                    .param("sentence", exam.sentence()).update();
         }
         deleteTopicsWithoutSource();
     }
@@ -189,6 +202,92 @@ class StudyStore {
                 UPDATE item_readings SET status = 'RETRY' WHERE status = 'FAILED' AND attempts < :max
                   AND course_id IN (SELECT id FROM courses WHERE user_id = :user)
                 """).param("max", MAX_ATTEMPTS).param("user", event.userId()).update();
+    }
+
+    /** The first and last moment of a class. Without dates of its own, two weeks around its first and last deadline. */
+    record Term(Timestamp startsAt, Timestamp endsAt) {}
+
+    Term term(UUID courseId) {
+        return jdbc.sql("""
+                SELECT COALESCE(c.starts_at, min(a.due_at) - INTERVAL '14 days') AS starts_at,
+                  COALESCE(c.ends_at, max(a.due_at) + INTERVAL '14 days') AS ends_at
+                FROM courses c LEFT JOIN assignments a ON a.course_id = c.id WHERE c.id = :course GROUP BY c.id
+                """).param("course", courseId).query(Term.class).optional().orElse(new Term(null, null));
+    }
+
+    /** Current classes in which everything has been read, of people who haven't paused reading. */
+    List<UUID> finishedCourses() {
+        return jdbc.sql(UNREAD + """
+                SELECT id FROM current_classes WHERE id NOT IN (SELECT course_id FROM unread)
+                  AND user_id NOT IN (SELECT user_id FROM study_settings WHERE paused) ORDER BY id
+                """).param("now", now()).query(UUID.class).list();
+    }
+
+    record Assignment(UUID id, Work work, String linkedVersion) {}
+
+    private record ModuleOf(UUID itemId, UUID moduleId) {}
+
+    private record TopicOf(UUID itemId, UUID id, String name) {}
+
+    private Map<UUID, Set<UUID>> modules(UUID courseId) {
+        // Canvas lists quizzes and discussions under IDs of their own, so those are found by their title.
+        return jdbc.sql("""
+                WITH listed AS (
+                  SELECT i.type, i.content_id, i.title, m.id AS module_id FROM module_items i
+                  JOIN course_modules m ON m.id = i.module_id WHERE m.course_id = :course
+                )
+                SELECT f.id AS item_id, l.module_id FROM course_files f JOIN listed l
+                  ON l.type = 'File' AND l.content_id = f.canvas_id WHERE f.course_id = :course
+                UNION SELECT p.id, l.module_id FROM pages p JOIN listed l
+                  ON l.type = 'Page' AND l.content_id = p.canvas_id WHERE p.course_id = :course
+                UNION SELECT a.id, l.module_id FROM assignments a JOIN listed l
+                  ON l.type = 'Assignment' AND l.content_id = a.canvas_id
+                  OR l.type IN ('Quiz', 'Discussion') AND l.title = a.name WHERE a.course_id = :course
+                """).param("course", courseId).query(ModuleOf.class).stream()
+                .collect(Collectors.groupingBy(ModuleOf::itemId,
+                        Collectors.mapping(ModuleOf::moduleId, Collectors.toCollection(TreeSet::new))));
+    }
+
+    List<Assignment> assignments(UUID courseId) {
+        Map<UUID, Set<UUID>> modules = modules(courseId);
+        return jdbc.sql("""
+                SELECT id, name, description_html, linked_version FROM assignments WHERE course_id = :course
+                ORDER BY due_at DESC NULLS LAST, name, id
+                """).param("course", courseId).query((row, number) -> {
+                    UUID id = row.getObject("id", UUID.class);
+                    return new Assignment(id, new Work(row.getString("name"), row.getString("description_html"),
+                            modules.getOrDefault(id, Set.of())), row.getString("linked_version"));
+                }).list();
+    }
+
+    /** The files and pages of a class, in a fixed order. */
+    List<Material> materials(UUID courseId) {
+        Map<UUID, Set<UUID>> modules = modules(courseId);
+        Map<UUID, List<Topic>> topics = jdbc.sql("""
+                SELECT r.item_id, t.id, t.name FROM topics t JOIN topic_sources s ON s.topic_id = t.id
+                JOIN item_readings r ON r.id = s.reading_id WHERE t.course_id = :course ORDER BY t.name
+                """).param("course", courseId).query(TopicOf.class).stream()
+                .collect(Collectors.groupingBy(TopicOf::itemId,
+                        Collectors.mapping(topic -> new Topic(topic.id(), topic.name()), Collectors.toList())));
+        return jdbc.sql("""
+                SELECT id, url, name AS title FROM course_files WHERE course_id = :course
+                UNION ALL SELECT id, url, title FROM pages WHERE course_id = :course ORDER BY title, id
+                """).param("course", courseId).query((row, number) -> {
+                    UUID id = row.getObject("id", UUID.class);
+                    return new Material(row.getString("url"), row.getString("title"),
+                            modules.getOrDefault(id, Set.of()), topics.getOrDefault(id, List.of()));
+                }).list();
+    }
+
+    @Transactional
+    void saveLinks(UUID assignmentId, List<UUID> topicIds, String version) {
+        int updated = jdbc.sql("UPDATE assignments SET linked_version = :version WHERE id = :id")
+                .param("version", version).param("id", assignmentId).update();
+        jdbc.sql("DELETE FROM assignment_topics WHERE assignment_id = :id").param("id", assignmentId).update();
+        if (updated > 0 && !topicIds.isEmpty()) {
+            jdbc.sql("INSERT INTO assignment_topics (assignment_id, topic_id) SELECT :id, id FROM topics WHERE id IN (:topics)")
+                    .param("id", assignmentId).param("topics", topicIds).update();
+        }
     }
 
     boolean isPaused(UUID userId) {
