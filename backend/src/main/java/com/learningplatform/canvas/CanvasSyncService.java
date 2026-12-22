@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class CanvasSyncService {
     private final ClassChoices choices;
     private final UserRepository users;
     private final CourseImportService courseImportService;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     CanvasResponse get(UUID userId) {
@@ -125,6 +127,7 @@ public class CanvasSyncService {
         sync.setSkipped(request.skipped());
         sync.setCurrentStep(null);
         sync.setFinishedAt(Instant.now());
+        events.publishEvent(new SyncFinishedEvent(sync.getUserId()));
     }
 
     @Transactional
