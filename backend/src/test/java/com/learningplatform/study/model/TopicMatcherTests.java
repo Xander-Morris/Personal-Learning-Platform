@@ -75,6 +75,18 @@ class TopicMatcherTests {
     }
 
     @Test
+    void comparesWithAtMostThreeHundredAtATime() {
+        var model = new FakeModel(question -> question.text().contains("0. Topic 300\n")
+                ? "{\"matches\": [{\"new\": 0, \"sameAs\": 1}]}" : "{\"matches\": []}");
+        List<String> existing = IntStream.range(0, 400).mapToObj("Topic %03d"::formatted).toList();
+
+        assertThat(new TopicMatcher(model).match(existing, List.of("Limits")))
+                .containsOnly(entry("Limits", "Topic 301"));
+        assertThat(model.questions).hasSize(2).allSatisfy(question ->
+                assertThat(question.text().lines().filter(line -> line.contains("Topic ")).count()).isLessThanOrEqualTo(300));
+    }
+
+    @Test
     void asksAboutTwentyAtATime() {
         var model = new FakeModel(question -> "{\"matches\": []}");
 

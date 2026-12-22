@@ -47,10 +47,11 @@ public class TopicMatcher {
                 unknown.add(name);
             }
         }
-        if (!known.isEmpty()) {
-            for (int start = 0; start < unknown.size(); start += AT_ONCE) {
-                List<String> batch = unknown.subList(start, Math.min(start + AT_ONCE, unknown.size()));
-                ask(known, batch).forEach((name, same) -> byForm.put(form(name), same));
+        for (List<String> part : parts(known, LocalModel.MAX_NAMES)) {
+            for (List<String> batch : parts(unknown, AT_ONCE)) {
+                Map<String, String> same = ask(part, batch);
+                same.forEach((name, topic) -> byForm.put(form(name), topic));
+                unknown.removeAll(same.keySet());
             }
         }
         return names.stream().collect(Collectors.toMap(name -> name, name -> byForm.get(form(name))));
@@ -69,7 +70,13 @@ public class TopicMatcher {
         return same;
     }
 
-    static String numbered(List<String> names) {
+    /** Copies, so the list itself may change. */
+    private static List<List<String>> parts(List<String> names, int size) {
+        return IntStream.iterate(0, start -> start < names.size(), start -> start + size)
+                .mapToObj(start -> List.copyOf(names.subList(start, Math.min(start + size, names.size())))).toList();
+    }
+
+    private static String numbered(List<String> names) {
         return IntStream.range(0, names.size()).mapToObj(number -> number + ". " + names.get(number))
                 .collect(Collectors.joining("\n"));
     }

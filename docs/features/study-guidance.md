@@ -73,14 +73,19 @@ A small model makes mistakes, so code checks each answer:
 
 An exam that is an assignment in Canvas uses Canvas's date. A date from a text is shown with its source.
 
+The model never sees more than 300 topic names in one question, because a longer list doesn't fit. A class with a linked textbook can have over 1,000. Such lists are compared in parts.
+
 ### Linking work to topics
 
 The first rule that finds something wins, and an assignment gets at most 4 topics:
 
-1. files and pages linked in its description
-2. files and pages with the same section number in the title, such as 6.1
-3. files and pages in the same module
-4. the model's choice, only for descriptions of 200 characters or more
+1. the model's choice, for descriptions of 2,000 characters or more
+2. files and pages linked in its description
+3. files and pages with the same section number in the title, such as 6.1
+4. files and pages in the same module
+5. the model's choice, for descriptions of 200 characters or more
+
+The model goes first for long descriptions because those say what the work is about, while their links often lead to forms and templates.
 
 Peer reviews, surveys, evaluations and syllabus quizzes get none.
 

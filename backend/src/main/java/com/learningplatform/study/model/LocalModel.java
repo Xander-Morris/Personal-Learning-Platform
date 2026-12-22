@@ -6,6 +6,8 @@ import tools.jackson.databind.JsonNode;
 
 /** The AI model on this computer. Nothing is sent to an online service. */
 public interface LocalModel {
+    /** The longest list of topic names for one question. More would push the rest of it out of the model's window. */
+    int MAX_NAMES = 300;
 
     /**
      * Waits for its turn, because only one request runs at a time. The answer follows the JSON schema, but what it

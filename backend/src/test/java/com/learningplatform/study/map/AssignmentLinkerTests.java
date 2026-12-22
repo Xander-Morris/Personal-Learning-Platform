@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,31 @@ class AssignmentLinkerTests {
         assertThat(linker.link(new Work("Homework", LONG, Set.of()), materials)).containsExactly(B.id());
         assertThat(model.questions).singleElement().satisfies(question ->
                 assertThat(question.text()).startsWith("Topics:\n0. A\n1. B\n\nAssignment: Homework\nWork with"));
+    }
+
+    @Test
+    void asksTheModelFirstWhenTheDescriptionIsLong() {
+        String html = "<a href=\"https://canvas.example.edu/courses/1/files/22\">What to build</a>"
+                + "<p>" + "Test the app you built. ".repeat(90) + "</p>";
+        List<Teaching> materials = List.of(
+                new Teaching("https://canvas.example.edu/courses/1/files/22", "x", Set.of(), List.of(A)), material("Other", B));
+
+        assertThat(linker.link(new Work("Homework", html, Set.of()), materials)).containsExactly(B.id());
+
+        model.answer(question -> "{\"numbers\": []}");
+        assertThat(linker.link(new Work("Homework", html, Set.of()), materials)).containsExactly(A.id());
+    }
+
+    @Test
+    void offersTheModelTheThreeHundredTopicsThatAreTaughtMost() {
+        Topic often = topic("Z often");
+        Topic[] rare = IntStream.range(0, 400).mapToObj(number -> topic("Rare %03d".formatted(number))).toArray(Topic[]::new);
+
+        linker.link(new Work("Homework", LONG, Set.of()),
+                List.of(material("Book", rare), material("One", often), material("Two", often)));
+
+        assertThat(model.questions).singleElement().satisfies(question -> assertThat(question.text())
+                .contains("298. Rare 298\n299. Z often\n\nAssignment").doesNotContain("Rare 299"));
     }
 
     @ParameterizedTest

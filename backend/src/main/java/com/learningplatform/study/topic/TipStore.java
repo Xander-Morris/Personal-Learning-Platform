@@ -21,7 +21,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class TipStore {
     /** Keeps the question well inside what the model can read at once. */
-    private static final int MAX_CANDIDATES = 600;
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -108,9 +107,9 @@ class TipStore {
     List<Candidate> candidates(UUID userId) {
         return jdbc.sql("""
                 SELECT t.id, t.name, courses.code AS course_code FROM topics t JOIN (%s) c ON c.id = t.course_id
-                JOIN courses ON courses.id = c.id WHERE c.user_id = :user ORDER BY courses.code, t.name LIMIT :max
+                JOIN courses ON courses.id = c.id WHERE c.user_id = :user ORDER BY courses.code, t.name
                 """.formatted(CurrentClasses.SQL)).param("now", now()).param("user", userId)
-                .param("max", MAX_CANDIDATES).query(Candidate.class).list();
+                .query(Candidate.class).list();
     }
 
     /** Leaves out a tip that was edited while the model was answering. */

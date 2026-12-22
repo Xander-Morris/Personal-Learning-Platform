@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,6 +27,9 @@ import com.learningplatform.study.model.BadAnswerException;
 class TipApiTests extends StudyTest {
     @Autowired
     private ApplicationEventPublisher events;
+
+    @Autowired
+    private TipMatcher matcher;
 
     @Test
     void matchesATipOnATopicPageAtOnce() throws Exception {
@@ -54,6 +59,26 @@ class TipApiTests extends StudyTest {
                 assertThat(question.text()).isEqualTo("Topics:\n0. Limits (MAT)\n\nWhat the student wrote:\nLimits are hard"));
         tips(ada).andExpect(jsonPath("$[0].matched").value(true))
                 .andExpect(jsonPath("$[0].topics[*].name", contains("Limits")));
+    }
+
+    @Test
+    void looksAtTheTopicsOfEveryClassInParts() throws Exception {
+        UUID course = course(adaId, "CSE");
+        for (int number = 0; number < 700; number++) {
+            jdbc.update("INSERT INTO topics (id, course_id, name, summary) VALUES (gen_random_uuid(), ?, ?, '')",
+                    course, "Topic %03d".formatted(number));
+        }
+        add(ada, "{\"text\": \"The last one\"}");
+        model.answer(question -> question.text().contains("Topic 699") ? "{\"numbers\": [%d]}".formatted(
+                question.text().lines().filter(line -> line.contains(". ")).toList().size() - 1) : "{\"numbers\": [0, 1]}");
+
+        matcher.matchNew();
+
+        assertThat(model.questions).hasSize(4).allSatisfy(question ->
+                assertThat(question.text().lines().filter(line -> line.contains("Topic ")).count()).isLessThanOrEqualTo(300));
+        assertThat(model.questions.getLast().text()).startsWith("Topics:\n0. Topic 000 (CSE)\n1. Topic 001 (CSE)\n"
+                + "2. Topic 300 (CSE)\n3. Topic 301 (CSE)\n4. Topic 699 (CSE)\n\n");
+        tips(ada).andExpect(jsonPath("$[0].topics[*].name", contains("Topic 699")));
     }
 
     @Test

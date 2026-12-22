@@ -23,13 +23,17 @@ import com.learningplatform.study.text.HtmlText;
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.JsonNode;
 
-/** Decides which topics an assignment uses, from links, section numbers and modules. The model only fills gaps. */
+/**
+ * Decides which topics an assignment uses, from links, section numbers and modules. The model fills gaps, and goes first
+ * for long descriptions: those link to forms and specifications, and say themselves what the work is about.
+ */
 @Component
 @RequiredArgsConstructor
 class AssignmentLinker {
     private static final int MAX_TOPICS = 4;
     /** With less than this, the model mostly guesses. */
     private static final int MIN_DESCRIPTION = 200;
+    private static final int LONG_DESCRIPTION = 2_000;
     private static final int MAX_DESCRIPTION = 6_000;
 
     private static final Predicate<String> NOT_ABOUT_THE_SUBJECT = Pattern.compile(
@@ -59,6 +63,13 @@ class AssignmentLinker {
             return List.of();
         }
         List<Teaching> teaching = materials.stream().filter(material -> !material.topics().isEmpty()).toList();
+        String description = work.html() == null ? "" : HtmlText.read(work.html());
+        if (description.length() >= LONG_DESCRIPTION) {
+            List<UUID> chosen = choose(work.title(), description, teaching);
+            if (!chosen.isEmpty()) {
+                return chosen;
+            }
+        }
         Set<String> links = links(work.html());
         Set<String> sections = found(SECTION, work.title());
         List<Predicate<Teaching>> rules = List.of(
@@ -71,7 +82,8 @@ class AssignmentLinker {
                 return best(matching, teaching);
             }
         }
-        return choose(work, teaching);
+        return description.length() >= MIN_DESCRIPTION && description.length() < LONG_DESCRIPTION
+                ? choose(work.title(), description, teaching) : List.of();
     }
 
     /** Topics that most of the matching material is about, and little else is. */
@@ -91,16 +103,18 @@ class AssignmentLinker {
         return counts;
     }
 
-    private List<UUID> choose(Work work, List<Teaching> materials) {
-        String description = work.html() == null ? "" : HtmlText.read(work.html());
-        List<Topic> topics = materials.stream().flatMap(material -> material.topics().stream()).distinct()
-                .sorted(Comparator.comparing(Topic::name)).toList();
-        if (description.length() < MIN_DESCRIPTION || topics.isEmpty()) {
+    /** Offers the model the topics that are taught in the most places. */
+    private List<UUID> choose(String title, String description, List<Teaching> materials) {
+        Map<Topic, Integer> counts = count(materials);
+        List<Topic> topics = counts.keySet().stream()
+                .sorted(Comparator.<Topic>comparingInt(counts::get).reversed().thenComparing(Topic::name))
+                .limit(LocalModel.MAX_NAMES).sorted(Comparator.comparing(Topic::name)).toList();
+        if (topics.isEmpty()) {
             return List.of();
         }
         String list = IntStream.range(0, topics.size()).mapToObj(number -> number + ". " + topics.get(number).name())
                 .collect(Collectors.joining("\n"));
-        String text = "Topics:\n" + list + "\n\nAssignment: " + work.title() + "\n"
+        String text = "Topics:\n" + list + "\n\nAssignment: " + title + "\n"
                 + description.substring(0, Math.min(description.length(), MAX_DESCRIPTION));
         Set<UUID> chosen = new LinkedHashSet<>();
         for (JsonNode number : model.ask(CHOOSE, text, FORM).path("numbers")) {
