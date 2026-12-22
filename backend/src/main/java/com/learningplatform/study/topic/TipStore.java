@@ -32,7 +32,7 @@ class TipStore {
 
     record NewTip(UUID id, UUID userId, String text) {}
 
-    record Candidate(UUID id, String name, String courseCode) {}
+    record Candidate(UUID id, String name) {}
 
     private record Row(UUID id, String text, boolean matched, boolean sorted) {}
 
@@ -106,7 +106,7 @@ class TipStore {
 
     List<Candidate> candidates(UUID userId) {
         return jdbc.sql("""
-                SELECT t.id, t.name, courses.code AS course_code FROM topics t JOIN (%s) c ON c.id = t.course_id
+                SELECT t.id, t.name FROM topics t JOIN (%s) c ON c.id = t.course_id
                 JOIN courses ON courses.id = c.id WHERE c.user_id = :user ORDER BY courses.code, t.name
                 """.formatted(CurrentClasses.SQL)).param("now", now()).param("user", userId)
                 .query(Candidate.class).list();

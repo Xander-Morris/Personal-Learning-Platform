@@ -114,4 +114,12 @@ class ExamDatesTests extends StudyTest {
     private Timestamp at(LocalDate day) {
         return Timestamp.from(day.atTime(23, 59).atZone(clock.getZone()).toInstant().truncatedTo(ChronoUnit.SECONDS));
     }
+
+    @Test
+    void leavesInstructionsOutOfTheName() {
+        UUID course = course(adaId, "CSE");
+        assignment(course, "Final Exam - Requires LockDown Browser + Webcam", null, at(9));
+        assignment(course, "CSE 360 - Midterm", null, at(2));
+        assertThat(exams.of(course)).extracting(Exam::name).containsExactly("CSE 360 - Midterm", "Final Exam");
+    }
 }

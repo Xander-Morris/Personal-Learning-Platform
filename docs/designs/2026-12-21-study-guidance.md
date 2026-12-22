@@ -257,3 +257,23 @@ These are defaults, and easy to change later:
 - **I've done this** and **I know this** buttons
 - Removing class pages completely
 - Explaining topics, but not answering assignments
+
+## What the check on real classes showed
+
+All of MAT 343 and CSE 360 was read on 2026-12-22, as if it were 28 November. The first run failed the check. After the changes below, it passed.
+
+| Check | Needed | First run | Final run |
+|---|---|---|---|
+| Random topics that are right | 12 of 15 | 15 | 15 |
+| CSE 360 assignments with the right topics | 8 of 10 | 7 | 9 |
+| MAT 343 assignments with the right topics | 8 of 10 | 8 | 8 |
+| Exam dates that are right | All | All | All |
+
+| Finding | Change |
+|---|---|
+| A linked textbook gave 387 topics, and the full list no longer fitted in a question | At most 300 names go into one question |
+| Long assignments link to forms and specifications, so they got the wrong topics | The model chooses first when the description is long |
+| Before a final, all topics had the same reason, so Review was in alphabetical order | The nearest exam and the most used topics come first |
+| After a few minutes the backend had no database connections left | They are given back, and a test checks it |
+
+Still imperfect: small forms to fill in can get the topics of the form itself, and some topics are nearly the same.

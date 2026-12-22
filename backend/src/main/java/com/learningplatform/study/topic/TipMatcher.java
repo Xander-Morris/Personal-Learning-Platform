@@ -76,8 +76,8 @@ public class TipMatcher {
     }
 
     private List<Candidate> ask(String text, List<Candidate> topics) {
-        String list = IntStream.range(0, topics.size()).mapToObj(number -> "%d. %s (%s)".formatted(number,
-                topics.get(number).name(), topics.get(number).courseCode())).collect(Collectors.joining("\n"));
+        String list = IntStream.range(0, topics.size()).mapToObj(number -> number + ". " + topics.get(number).name())
+                .collect(Collectors.joining("\n"));
         Set<Candidate> chosen = new LinkedHashSet<>();
         for (JsonNode number : model.ask(CHOOSE, "Topics:\n" + list + "\n\nWhat the student wrote:\n" + text, FORM)
                 .path("numbers")) {

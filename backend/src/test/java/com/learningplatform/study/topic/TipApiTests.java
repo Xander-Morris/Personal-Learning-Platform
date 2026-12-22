@@ -56,7 +56,7 @@ class TipApiTests extends StudyTest {
         worker.work();
 
         assertThat(model.questions).hasSize(2).first().satisfies(question ->
-                assertThat(question.text()).isEqualTo("Topics:\n0. Limits (MAT)\n\nWhat the student wrote:\nLimits are hard"));
+                assertThat(question.text()).isEqualTo("Topics:\n0. Limits\n\nWhat the student wrote:\nLimits are hard"));
         tips(ada).andExpect(jsonPath("$[0].matched").value(true))
                 .andExpect(jsonPath("$[0].topics[*].name", contains("Limits")));
     }
@@ -76,8 +76,8 @@ class TipApiTests extends StudyTest {
 
         assertThat(model.questions).hasSize(4).allSatisfy(question ->
                 assertThat(question.text().lines().filter(line -> line.contains("Topic ")).count()).isLessThanOrEqualTo(300));
-        assertThat(model.questions.getLast().text()).startsWith("Topics:\n0. Topic 000 (CSE)\n1. Topic 001 (CSE)\n"
-                + "2. Topic 300 (CSE)\n3. Topic 301 (CSE)\n4. Topic 699 (CSE)\n\n");
+        assertThat(model.questions.getLast().text()).startsWith("Topics:\n0. Topic 000\n1. Topic 001\n"
+                + "2. Topic 300\n3. Topic 301\n4. Topic 699\n\n");
         tips(ada).andExpect(jsonPath("$[0].topics[*].name", contains("Topic 699")));
     }
 
