@@ -180,6 +180,58 @@ test('follows a running sync until it is done, then shows the classes', async ()
   expect(screen.queryByText('Reading Calculus I')).not.toBeInTheDocument()
 })
 
+test('can start again when a first sync is stuck', async () => {
+  fakeBackend({ 'GET /api/canvas': { origin: CANVAS, latestSync: sync({ status: 'RUNNING' }) } })
+  installed()
+  renderApp()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Start again' }))
+
+  expect(await screen.findByRole('checkbox', { name: /Calculus I/ })).toBeInTheDocument()
+})
+
+test('ends a sync that the extension did not start, and says why', async () => {
+  let status: 'RUNNING' | 'FAILED' | null = null
+  const requests = fakeBackend({
+    'GET /api/canvas': () => ({ origin: CANVAS, latestSync: status && sync({ status }) }),
+    'POST /api/canvas/syncs': () => {
+      status = 'RUNNING'
+      return { id: 's1', token: 'secret', expiresAt: '' }
+    },
+    'POST /api/canvas/uploads/finish': () => void (status = 'FAILED'),
+  })
+  fakeExtension((message) => {
+    if (message.type === 'hello') return { type: 'hello', version: '99.0.0', canvasOrigin: CANVAS }
+    return message.type === 'list-courses' ? { type: 'courses', courses: choices } : { type: 'error', reason: 'no-canvas' }
+  })
+  renderApp()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Sync 2 classes' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Use this Canvas')
+  await waitFor(() => expect(screen.getByText(/The sync stopped because of a problem/)).toBeInTheDocument())
+  expect(requests.find(({ request }) => request.endsWith('/finish'))?.body).toEqual({ outcome: 'FAILED', skipped: [] })
+})
+
+test('does not claim that everything else arrived when a sync was cut short', async () => {
+  const skipped = [{ courseName: 'Calculus I', part: 'Old exam.pdf', reason: 'Locked in Canvas' }]
+  fakeBackend({ 'GET /api/canvas': { origin: CANVAS, latestSync: sync({ status: 'LOGGED_OUT', skipped }) }, 'GET /api/courses': [calculus] })
+  installed()
+  renderApp()
+
+  expect(await screen.findByText('1 thing was skipped')).toBeInTheDocument()
+  expect(screen.queryByText(/Everything else was imported/)).not.toBeInTheDocument()
+})
+
+test('offers no repeat when every chosen class was removed', async () => {
+  fakeBackend({ 'GET /api/canvas': { origin: CANVAS, latestSync: sync({ courseIds: [] }) }, 'GET /api/courses': [calculus] })
+  installed()
+  renderApp()
+
+  expect(await screen.findByRole('button', { name: 'Change classes' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument()
+})
+
 test('lists what was skipped by class', async () => {
   const skipped = [
     { courseName: 'Calculus I', part: 'Old exam.pdf', reason: 'Locked in Canvas' },

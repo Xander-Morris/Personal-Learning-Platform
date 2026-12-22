@@ -16,6 +16,7 @@ export type CanvasList<T> = Section<T> & { problem?: CanvasProblem }
 
 const MAX_REQUESTS = 4
 const RETRY_DELAYS = [5000, 10000, 20000]
+const RECONNECT_DELAYS = [1000, 3000]
 // Canvas IDs can be too large for a JavaScript number, so ask for them as text.
 const JSON_TYPES = 'application/json+canvas-string-ids, application/json'
 
@@ -88,7 +89,7 @@ export class CanvasClient {
 
   async #request(url: string, headers: HeadersInit = {}): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
-      const response = await read(fetch(url, { credentials: 'include', headers }))
+      const response = await this.#connect(url, headers)
       if (response.ok) return response
 
       const body = await response.text().catch(() => '')
@@ -99,6 +100,16 @@ export class CanvasClient {
       }
       throw new CanvasError(problem(response.status, body))
     }
+  }
+
+  /** A long sync shouldn't lose a whole class to one dropped connection. */
+  async #connect(url: string, headers: HeadersInit): Promise<Response> {
+    for (const delay of RECONNECT_DELAYS) {
+      const response = await fetch(url, { credentials: 'include', headers }).catch(() => null)
+      if (response) return response
+      await this.#wait(delay)
+    }
+    return read(fetch(url, { credentials: 'include', headers }))
   }
 
   async #limited<T>(task: () => Promise<T>): Promise<T> {

@@ -12,6 +12,8 @@ interface ModuleItemRepository extends JpaRepository<ModuleItem, UUID> {
     List<ModuleItem> findByModuleIdInOrderByPosition(Collection<UUID> moduleIds);
 
     @Modifying
-    @Query("DELETE FROM ModuleItem i WHERE i.moduleId IN :moduleIds")
-    void deleteByModuleIds(Collection<UUID> moduleIds);
+    @Query("DELETE FROM ModuleItem i WHERE i.moduleId = :moduleId")
+    void deleteByModuleId(UUID moduleId);
+
+    boolean existsByModuleId(UUID moduleId);
 }

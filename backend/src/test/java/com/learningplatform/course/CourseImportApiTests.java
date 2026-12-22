@@ -85,6 +85,37 @@ class CourseImportApiTests extends CourseTest {
     }
 
     @Test
+    void hiddenTextKeepsTheEarlierCopy() throws Exception {
+        Sync sync = startSync(signUp("ada@example.com"), "1");
+        String full = course(true, assignment("5", "Homework", null).replace("null, \"dueAt\"", "\"<p>Solve</p>\", \"dueAt\""), "");
+        filesNeeded(sync, full);
+
+        filesNeeded(sync, full.replace("\"<p>Limits</p>\"", "null").replace("\"<p>Solve</p>\"", "null")
+                .replace("\"<p>Welcome</p><script>alert(1)</script>\"", "null"));
+
+        assertThat(column("SELECT body_html FROM pages")).containsExactly("<p>Limits</p>");
+        assertThat(column("SELECT description_html FROM assignments")).containsExactly("<p>Solve</p>");
+        assertThat(column("SELECT syllabus_html FROM courses")).containsExactly("<p>Welcome</p>");
+
+        filesNeeded(sync, full.replace("<p>Limits</p>", ""));
+        assertThat(column("SELECT body_html FROM pages")).containsExactly("");
+    }
+
+    @Test
+    void partlyReadModuleKeepsItsItems() throws Exception {
+        Sync sync = startSync(signUp("ada@example.com"), "1");
+        String full = course(true, "", "");
+        filesNeeded(sync, full);
+
+        String partial = full.replace("\"itemsComplete\": true", "\"itemsComplete\": false")
+                .replaceAll("(?s)\"canvasId\": \"102\".*?\"indent\": 1},", "\"canvasId\": \"103\", \"title\": \"New\","
+                        + "\"type\": \"Quiz\", \"position\": 3, \"indent\": 0},");
+        filesNeeded(sync, partial);
+
+        assertThat(column("SELECT title FROM module_items ORDER BY position")).containsExactly("Slides", "Homework");
+    }
+
+    @Test
     void sameFileTwiceIsStoredOnce() throws Exception {
         Sync sync = startSync(signUp("ada@example.com"), "1");
 

@@ -51,7 +51,7 @@ Flyway also keeps a table named `flyway_schema_history`, which records the chang
 
 ## Changing the database
 
-1. Add a file to `backend/src/main/resources/db/migration`, named with the next number: `V2__create_courses.sql`. Note the two underscores.
+1. Add a file to `backend/src/main/resources/db/migration`, named with the next number: `V3__create_documents.sql`. Note the two underscores.
 2. Update the matching Java entity.
 3. Update this page.
 4. Run the backend tests. The backend won't start if the entity and the table don't match.

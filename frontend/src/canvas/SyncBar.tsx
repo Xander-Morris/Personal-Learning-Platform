@@ -45,7 +45,7 @@ export default function SyncBar({ extension, courses, lastChoice, isRunning, onC
           <button type="button" className="link" onClick={onChoose}>
             Change classes
           </button>
-          {lastChoice && !isRunning && (
+          {!!lastChoice?.length && !isRunning && (
             <button type="button" className="button" disabled={start.isPending} onClick={syncAgain}>
               Sync now
             </button>

@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,6 +22,7 @@ import com.learningplatform.canvas.dto.StartedSync;
 import com.learningplatform.canvas.dto.SyncResponse;
 import com.learningplatform.course.CourseImportService;
 import com.learningplatform.course.CourseImportService.Owner;
+import com.learningplatform.course.CourseRemovedEvent;
 import com.learningplatform.course.dto.CourseUpload;
 import com.learningplatform.course.dto.ImportResult;
 import com.learningplatform.user.AccountGoneException;
@@ -78,6 +80,15 @@ public class CanvasSyncService {
                 .skipped(List.of())
                 .build());
         return new StartedSync(sync.getId(), token, sync.getExpiresAt());
+    }
+
+    /** "Sync now" repeats the latest sync, which must not bring back a class that was removed since. */
+    @EventListener
+    void on(CourseRemovedEvent event) {
+        syncs.findFirstByUserIdOrderByStartedAtDesc(event.userId())
+                .filter(sync -> sync.getCanvasOrigin().equals(event.canvasOrigin()))
+                .ifPresent(sync -> sync.setCourseIds(
+                        sync.getCourseIds().stream().filter(id -> !id.equals(event.canvasId())).toList()));
     }
 
     /** The sync a token may upload to, if it is still running. */

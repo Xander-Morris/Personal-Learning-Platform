@@ -189,3 +189,60 @@ test('stops at once when the login has ended', async () => {
 
   await expect(readCourse(client(), '1')).rejects.toMatchObject({ reason: 'logged-out' })
 })
+
+/** A class that shows its lists, so the backend may delete what is missing from them. */
+const open = { ...typical, 'courses/1/files': [file('11')], 'courses/1/pages': [page('80', 'notes')] }
+
+test('does not call files complete when a linked one could not be read', async () => {
+  fakeCanvas({ ...open, 'courses/1/files/12': refused() })
+
+  const { upload } = await readCourse(client(), '1')
+
+  expect(upload.files.complete).toBe(false)
+  expect(upload.pages.complete).toBe(true)
+})
+
+test('does not call files or pages complete when a section that links to them was refused', async () => {
+  fakeCanvas({ ...open, 'courses/1/assignments': refused() })
+
+  const { upload } = await readCourse(client(), '1')
+
+  expect(upload.files.complete).toBe(false)
+  expect(upload.pages.complete).toBe(false)
+})
+
+test('keeps a listed page whose text could not be read', async () => {
+  const { body: _, ...listed } = page('80', 'notes')
+  fakeCanvas({ ...open, 'courses/1/pages': [listed], 'courses/1/pages/notes': refused() })
+
+  const { upload } = await readCourse(client(), '1')
+
+  expect(upload.pages.complete).toBe(false)
+  expect(upload.pages.items).toEqual([expect.objectContaining({ canvasId: '80', bodyHtml: null })])
+})
+
+test('tells hidden text apart from empty text', async () => {
+  const { body: _, ...locked } = page('80', 'notes')
+  fakeCanvas({
+    ...open,
+    'courses/1/pages': [{ ...locked, locked_for_user: true }, page('82', 'empty', '')],
+    'courses/1/pages/notes': { ...locked, locked_for_user: true },
+    'courses/1/assignments': [{ id: '60', name: 'Homework', description: '', locked_for_user: true, html_url: 'x' }],
+  })
+
+  const { upload } = await readCourse(client(), '1')
+
+  const bodies = Object.fromEntries(upload.pages.items.map((item) => [item.canvasId, item.bodyHtml]))
+  expect(bodies).toEqual({ '80': null, '82': '' })
+  expect(upload.assignments.items[0].descriptionHtml).toBeNull()
+  // The hidden text could have linked to more files.
+  expect(upload.files.complete).toBe(false)
+})
+
+test('says when the items of a long module could not all be read', async () => {
+  fakeCanvas({ ...typical, 'courses/1/modules': [{ id: '50', name: 'Week 1', position: 1 }], 'courses/1/modules/50/items': refused() })
+
+  const { upload } = await readCourse(client(), '1')
+
+  expect(upload.modules.items[0]).toMatchObject({ itemsComplete: false, items: [] })
+})

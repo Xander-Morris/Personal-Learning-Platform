@@ -78,6 +78,18 @@ test('says when Canvas cannot be reached', async () => {
   await expect(client().list('x')).rejects.toMatchObject({ reason: 'unreachable' })
 })
 
+test('tries again after a dropped connection', async () => {
+  const waits: number[] = []
+  let calls = 0
+  vi.stubGlobal('fetch', async () => {
+    if (++calls < 3) throw new TypeError('Failed to fetch')
+    return Response.json('ok')
+  })
+
+  expect(await client(async (ms) => void waits.push(ms)).get('x')).toBe('ok')
+  expect(waits).toEqual([1000, 3000])
+})
+
 test('waits longer each time Canvas asks it to slow down', async () => {
   const waits: number[] = []
   const slow = client(async (ms) => void waits.push(ms))

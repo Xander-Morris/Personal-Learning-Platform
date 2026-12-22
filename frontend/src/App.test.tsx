@@ -54,9 +54,9 @@ function startBackend({ signedIn = false, registered = true } = {}) {
   return requests
 }
 
-function renderApp() {
+function renderApp(queryClient = new QueryClient()) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <App />
       </MemoryRouter>
@@ -166,4 +166,18 @@ test('says when the backend cannot be reached', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server')
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+})
+
+test('forgets the previous account’s classes when someone else logs in', async () => {
+  startBackend()
+  const queryClient = new QueryClient()
+  queryClient.setQueryData(['course', 'c1'], { name: 'Someone else’s class' })
+  renderApp(queryClient)
+
+  await screen.findByRole('heading', { name: 'Log in' })
+  fill({ Email: 'ada@example.com', Password: 'correct horse' })
+  press('Log in')
+  await screen.findByRole('heading', { name: 'Welcome, Ada' })
+
+  expect(queryClient.getQueryData(['course', 'c1'])).toBeUndefined()
 })

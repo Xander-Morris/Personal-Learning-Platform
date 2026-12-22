@@ -56,8 +56,9 @@ It follows links from page to page until it finds nothing new. A file found twic
 
 - **Syncing again updates** what is there. It doesn't create copies.
 - **Files are downloaded again** only when Canvas has a newer version, or our copy is missing.
-- **Something deleted in Canvas** is deleted here only if Canvas gave us the complete list it was in. With a hidden or partly read list, we can't tell "deleted" from "not shown", so old items stay.
-- **Unticking a class** stops updating it. **Remove class** deletes it from the platform. Canvas is never changed.
+- **Something deleted in Canvas** is deleted here only if Canvas gave us the complete list it was in. With a hidden or partly read list, we can't tell "deleted" from "not shown", so old items stay. For files and pages, everything that could link to them must also have been read.
+- **Something your teacher locks later** keeps the text and files that were saved before.
+- **Unticking a class** stops updating it. **Remove class** deletes it from the platform, and **Sync now** won't bring it back. Canvas is never changed.
 
 ## What is skipped
 
@@ -91,7 +92,7 @@ Quizzes, discussions, grades and submissions aren't imported.
 | "Your classes couldn't be read" | Check that you chose the right site, by clicking the extension on your Canvas page. |
 | "You're logged out of Canvas" | Log in to Canvas in the same browser, then sync again. |
 | The extension is older than the site | Download it again, replace the folder, and press the reload arrow on the extensions page. |
-| A sync stays at the same step | Choose **Change classes** and start again. The new sync replaces the old one. |
+| A sync stays at the same step | Choose **Start again**. The new sync replaces the old one. |
 
 ## Changing the extension
 

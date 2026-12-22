@@ -29,7 +29,11 @@ function AuthForm({ isNew, onSwitch }: { isNew: boolean; onSwitch: () => void })
   const { mutate, isPending, error } = useMutation({
     mutationFn: (values: NewUser) => (isNew ? createAccount(values) : logIn(values)),
     // Stays pending until the profile has loaded and this page is replaced.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
+    onSuccess: () => {
+      // Someone else may have used this page before, and their session may have ended without logging out.
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' })
+      return queryClient.invalidateQueries({ queryKey: ['me'] })
+    },
   })
   const fields = error instanceof ApiError ? error.fields : {}
 

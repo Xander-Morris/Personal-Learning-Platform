@@ -1,4 +1,7 @@
-/** What the backend accepts for one class. The same shape is in CourseUpload.java. */
+/**
+ * What the backend accepts for one class. The same shape is in CourseUpload.java.
+ * HTML is null when Canvas didn't show it, and the backend then keeps what it has. Empty text is ''.
+ */
 
 /** Complete means Canvas gave us the whole list, so the backend may delete anything missing from it. */
 export interface Section<T> {
@@ -20,6 +23,7 @@ export interface ModuleUpload {
   canvasId: string
   name: string
   position: number
+  itemsComplete: boolean
   items: ModuleItemUpload[]
 }
 

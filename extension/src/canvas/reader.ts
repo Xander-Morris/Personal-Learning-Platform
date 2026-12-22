@@ -51,6 +51,8 @@ interface CanvasModule {
   name: string
   position: number
   items?: CanvasModuleItem[]
+  /** Set here, not by Canvas: some of the items could not be read. */
+  hasMissingItems?: boolean
 }
 interface CanvasAssignment {
   id: string
@@ -58,6 +60,7 @@ interface CanvasAssignment {
   description?: string | null
   due_at?: string | null
   points_possible?: number | null
+  locked_for_user?: boolean
   html_url: string
 }
 interface CanvasAnnouncement {
@@ -65,6 +68,7 @@ interface CanvasAnnouncement {
   title: string
   message?: string | null
   posted_at?: string | null
+  locked_for_user?: boolean
   html_url: string
 }
 interface CanvasPage {
@@ -117,6 +121,7 @@ export async function readCourse(client: CanvasClient, canvasId: string): Promis
   const base = `courses/${canvasId}`
   const courseUrl = `${client.origin}/${base}`
   const skipped: Skipped[] = []
+  const failed = { pages: false, files: false }
 
   const course = await client.get<CanvasCourse>(`${base}?include[]=syllabus_body&include[]=term`)
   const [modules, assignments, announcements, pageList, fileList] = await Promise.all([
@@ -146,8 +151,16 @@ export async function readCourse(client: CanvasClient, canvasId: string): Promis
   for (const { description } of assignments.items) collect(description)
   for (const { message } of announcements.items) collect(message)
 
-  const pages = await readPages(client, base, pageList.items, pageNames, collect, skipped)
-  const files = await readFiles(client, base, fileList.items, fileNames, skipped)
+  const pages = await readPages(client, base, pageList.items, pageNames, collect, skipped, () => (failed.pages = true))
+  const files = await readFiles(client, base, fileList.items, fileNames, skipped, () => (failed.files = true))
+
+  // A part that wasn't seen could have led to more files and pages. Only call those complete when nothing
+  // was missed, because the backend deletes whatever is absent from a complete list.
+  const sawAllSections =
+    [modules, assignments, announcements].every((section) => section.complete) &&
+    !modules.items.some((module) => module.hasMissingItems) &&
+    ![...assignments.items, ...announcements.items].some((item) => item.locked_for_user)
+  const sawAllPages = sawAllSections && !failed.pages && ![...pages.values()].some((page) => page.locked_for_user)
 
   return {
     upload: {
@@ -155,31 +168,34 @@ export async function readCourse(client: CanvasClient, canvasId: string): Promis
       code: course.course_code ?? '',
       termName: course.term?.name ?? null,
       canvasUrl: courseUrl,
-      syllabusHtml: course.syllabus_body ?? null,
+      syllabusHtml: visibleText(course.syllabus_body),
       modules: { complete: modules.complete, items: modules.items.map((module) => toModule(module, pages)) },
       assignments: {
         complete: assignments.complete,
         items: assignments.items.map((item) => ({
           canvasId: item.id,
           name: item.name,
-          descriptionHtml: item.description ?? null,
+          descriptionHtml: visibleText(item.description, item.locked_for_user),
           dueAt: item.due_at ?? null,
           points: item.points_possible ?? null,
           url: item.html_url,
         })),
       },
-      pages: { complete: pageList.complete, items: [...new Set(pages.values())].map(toPage) },
+      pages: {
+        complete: pageList.complete && sawAllPages,
+        items: [...new Map([...pageList.items, ...pages.values()].map((page) => [page.page_id, page])).values()].map(toPage),
+      },
       announcements: {
         complete: announcements.complete,
         items: announcements.items.map((item) => ({
           canvasId: item.id,
           title: item.title,
-          bodyHtml: item.message ?? null,
+          bodyHtml: visibleText(item.message, item.locked_for_user),
           postedAt: item.posted_at ?? null,
           url: item.html_url,
         })),
       },
-      files: { complete: fileList.complete, items: files.map((file) => toFile(file, courseUrl)) },
+      files: { complete: fileList.complete && sawAllPages && !failed.files, items: files.map((file) => toFile(file, courseUrl)) },
     },
     downloads: Object.fromEntries(
       files.filter((file) => !whyNotDownloaded(file)).map((file) => [file.id, file.url!]),
@@ -197,6 +213,7 @@ async function readModules(client: CanvasClient, base: string, skipped: Skipped[
       .map(async (module) => {
         const items = await client.list<CanvasModuleItem>(`${base}/modules/${module.id}/items?per_page=50`)
         module.items = items.items
+        module.hasMissingItems = !items.complete
         reportSection(module.name, items, skipped)
       }),
   )
@@ -211,6 +228,7 @@ async function readPages(
   names: Map<string, string>,
   collect: (html?: string | null) => void,
   skipped: Skipped[],
+  onFailure: () => void,
 ) {
   const pages = new Map<string, CanvasPage>()
   const tried = new Set<string>()
@@ -233,7 +251,7 @@ async function readPages(
         const page = await attempt(name, skipped, () =>
           client.get<CanvasPage>(`${base}/pages/${encodeURIComponent(slug)}`),
         )
-        if (!page) return
+        if (!page) return onFailure()
         if (page.locked_for_user) skipped.push({ part: page.title, reason: 'Locked in Canvas' })
         // An old address can lead to a page that has since been renamed.
         const known = [...pages.values()].find((other) => other.page_id === page.page_id)
@@ -250,6 +268,7 @@ async function readFiles(
   listed: CanvasFile[],
   names: Map<string, string>,
   skipped: Skipped[],
+  onFailure: () => void,
 ) {
   const files = new Map(listed.map((file) => [file.id, file]))
   const found = await Promise.all(
@@ -257,7 +276,10 @@ async function readFiles(
       .filter(([id]) => !files.has(id))
       .map(([id, name]) => attempt(name, skipped, () => client.get<CanvasFile>(`${base}/files/${id}`))),
   )
-  for (const file of found) if (file) files.set(file.id, file)
+  for (const file of found) {
+    if (file) files.set(file.id, file)
+    else onFailure()
+  }
 
   for (const file of files.values()) {
     const reason = whyNotDownloaded(file)
@@ -280,6 +302,11 @@ function reportSection(part: string, { problem }: CanvasList<unknown>, skipped: 
   if (problem) skipped.push({ part, reason: REASONS[problem] })
 }
 
+/** Null means that Canvas didn't show the text. Then the backend keeps the copy it already has. */
+function visibleText(html: string | null | undefined, isLocked = false) {
+  return html || (html === '' && !isLocked) ? html : null
+}
+
 function whyNotDownloaded(file: CanvasFile) {
   if (file.locked_for_user || !file.url) return 'Locked in Canvas'
   if ((file.size ?? 0) > MAX_FILE_BYTES) return 'Larger than 100 MB'
@@ -290,6 +317,7 @@ function toModule(module: CanvasModule, pages: Map<string, CanvasPage>): ModuleU
     canvasId: module.id,
     name: module.name,
     position: module.position,
+    itemsComplete: !module.hasMissingItems,
     items: (module.items ?? []).map((item) => ({
       canvasId: item.id,
       title: item.title,
@@ -306,7 +334,7 @@ function toPage(page: CanvasPage): PageUpload {
   return {
     canvasId: page.page_id,
     title: page.title,
-    bodyHtml: page.body ?? null,
+    bodyHtml: visibleText(page.body, page.locked_for_user),
     url: page.html_url,
     updatedAt: page.updated_at ?? null,
   }

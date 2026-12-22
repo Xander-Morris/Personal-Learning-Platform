@@ -54,7 +54,7 @@ public class CanvasSync {
     private Instant expiresAt;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "course_ids", nullable = false, updatable = false)
+    @Column(name = "course_ids", nullable = false)
     private List<String> courseIds;
 
     @Column(name = "courses_done", nullable = false)

@@ -9,7 +9,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
-/** A whole class, as the extension sends it. The same shape is in extension/src/canvas/upload.ts. */
+/**
+ * A whole class, as the extension sends it. The same shape is in extension/src/canvas/upload.ts.
+ * HTML is null when Canvas didn't show it, for example because a page is locked. We then keep our copy.
+ */
 public record CourseUpload(
         @NotNull String name,
         @NotNull String code,
@@ -29,6 +32,7 @@ public record CourseUpload(
             @NotBlank @Size(max = 64) String canvasId,
             @NotNull String name,
             int position,
+            boolean itemsComplete,
             @NotNull List<@NotNull @Valid ModuleItemUpload> items) {}
 
     public record ModuleItemUpload(

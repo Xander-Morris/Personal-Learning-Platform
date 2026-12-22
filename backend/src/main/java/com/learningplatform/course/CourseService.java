@@ -114,7 +114,9 @@ class CourseService {
 
     @Transactional
     void delete(UUID userId, UUID courseId) {
-        courses.delete(find(userId, courseId));
+        Course course = find(userId, courseId);
+        courses.delete(course);
+        events.publishEvent(new CourseRemovedEvent(userId, course.getCanvasOrigin(), course.getCanvasId()));
         events.publishEvent(new StoredFilesRemovedEvent(userId + "/" + courseId));
     }
 

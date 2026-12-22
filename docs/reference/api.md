@@ -68,7 +68,7 @@ These accept only the sync's token, in the header `Authorization: Bearer <token>
 | `PUT /api/canvas/uploads/files/{canvasCourseId}/{canvasFileId}` | The file itself | `204` |
 | `POST /api/canvas/uploads/finish` | JSON: `outcome` (`DONE`, `LOGGED_OUT` or `FAILED`), `skipped` | `204`, and the token stops working |
 
-The shape of a class is defined in `CourseUpload.java`. Each of its sections has `items` and `complete`. Items missing from a section are deleted only when `complete` is `true`.
+The shape of a class is defined in `CourseUpload.java`. Each of its sections has `items` and `complete`. Items missing from a section are deleted only when `complete` is `true`. HTML that is `null` means Canvas didn't show it, so the earlier copy is kept.
 
 ## Field rules
 

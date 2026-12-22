@@ -9,20 +9,20 @@ const ENDINGS: Partial<Record<Status, string>> = {
 }
 
 /** The progress of a running sync, or what is worth knowing about the last one. */
-export default function SyncStatus({ sync }: { sync: CanvasSync }) {
-  if (sync.status === 'RUNNING') return <Progress sync={sync} />
+export default function SyncStatus({ sync, onRestart }: { sync: CanvasSync; onRestart?: () => void }) {
+  if (sync.status === 'RUNNING') return <Progress sync={sync} onRestart={onRestart} />
 
   const ending = ENDINGS[sync.status]
   if (!ending && sync.skipped.length === 0) return null
   return (
     <div className="mt-6 max-w-2xl">
       {ending && <p role="status">{ending}</p>}
-      {sync.skipped.length > 0 && <Skipped skipped={sync.skipped} />}
+      {sync.skipped.length > 0 && <Skipped sync={sync} />}
     </div>
   )
 }
 
-function Progress({ sync }: { sync: CanvasSync }) {
+function Progress({ sync, onRestart }: { sync: CanvasSync; onRestart?: () => void }) {
   const { coursesTotal, coursesDone, filesTotal, filesDone } = sync
   const files = filesTotal > 0 ? `, ${filesDone} of ${plural(filesTotal, 'file')}` : ''
   return (
@@ -40,18 +40,28 @@ function Progress({ sync }: { sync: CanvasSync }) {
       <p className="mt-2 text-sm text-ink-soft">
         Keep the browser open. You can use other tabs, or look at classes that have arrived.
       </p>
+      {onRestart && (
+        <p className="mt-2 text-sm text-ink-soft">
+          Nothing happening?{' '}
+          <button type="button" className="link" onClick={onRestart}>
+            Start again
+          </button>
+        </p>
+      )}
     </section>
   )
 }
 
-function Skipped({ skipped }: { skipped: CanvasSync['skipped'] }) {
+function Skipped({ sync: { status, skipped } }: { sync: CanvasSync }) {
   const byCourse = Map.groupBy(skipped, (item) => item.courseName)
   return (
     <details className="mt-3">
       <summary className="cursor-pointer font-medium">
         {skipped.length === 1 ? '1 thing was skipped' : `${skipped.length} things were skipped`}
       </summary>
-      <p className="mt-3 text-ink-soft">These may still open in Canvas itself. Everything else was imported.</p>
+      <p className="mt-3 text-ink-soft">
+        These may still open in Canvas itself.{status === 'DONE' && ' Everything else was imported.'}
+      </p>
       {[...byCourse].map(([course, items]) => (
         <div key={course} className="mt-4">
           <h3 className="font-semibold">{course}</h3>

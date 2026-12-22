@@ -77,7 +77,7 @@ public class CourseImportService {
         course.setCode(text(upload.code()));
         course.setTermName(text(upload.termName()));
         course.setCanvasUrl(Objects.requireNonNullElse(webAddress(upload.canvasUrl()), origin));
-        course.setSyllabusHtml(html(upload.syllabusHtml(), origin));
+        course.setSyllabusHtml(html(upload.syllabusHtml(), origin, course.getSyllabusHtml()));
         course.setSyncedAt(Instant.now());
         courses.save(course);
         String courseUrl = course.getCanvasUrl();
@@ -87,21 +87,22 @@ public class CourseImportService {
         merge(assignments, course, upload.assignments(), Assignment::new,
                 CourseUpload.AssignmentUpload::canvasId, (assignment, item) -> {
                     assignment.setName(text(item.name()));
-                    assignment.setDescriptionHtml(html(item.descriptionHtml(), origin));
+                    assignment.setDescriptionHtml(
+                            html(item.descriptionHtml(), origin, assignment.getDescriptionHtml()));
                     assignment.setDueAt(item.dueAt());
                     assignment.setPoints(item.points());
                     assignment.setUrl(Objects.requireNonNullElse(webAddress(item.url()), courseUrl));
                 });
         merge(pages, course, upload.pages(), Page::new, CourseUpload.PageUpload::canvasId, (page, item) -> {
             page.setTitle(text(item.title()));
-            page.setBodyHtml(html(item.bodyHtml(), origin));
+            page.setBodyHtml(html(item.bodyHtml(), origin, page.getBodyHtml()));
             page.setUpdatedAt(item.updatedAt());
             page.setUrl(Objects.requireNonNullElse(webAddress(item.url()), courseUrl));
         });
         merge(announcements, course, upload.announcements(), Announcement::new,
                 CourseUpload.AnnouncementUpload::canvasId, (announcement, item) -> {
                     announcement.setTitle(text(item.title()));
-                    announcement.setBodyHtml(html(item.bodyHtml(), origin));
+                    announcement.setBodyHtml(html(item.bodyHtml(), origin, announcement.getBodyHtml()));
                     announcement.setPostedAt(item.postedAt());
                     announcement.setUrl(Objects.requireNonNullElse(webAddress(item.url()), courseUrl));
                 });
@@ -157,13 +158,17 @@ public class CourseImportService {
                     module.setPosition(item.position());
                 });
 
-        // Nothing else refers to these rows, so replacing them is simpler than comparing them.
         Map<String, UUID> moduleIds = merged.current().stream()
                 .collect(Collectors.toMap(CourseModule::getCanvasId, CourseModule::getId));
         modules.flush();
-        moduleItems.deleteByModuleIds(moduleIds.values());
         for (ModuleUpload module : byId(section.items(), ModuleUpload::canvasId).values()) {
             UUID moduleId = moduleIds.get(module.canvasId());
+            // A partly read list must not replace a fuller one.
+            if (!module.itemsComplete() && moduleItems.existsByModuleId(moduleId)) {
+                continue;
+            }
+            // Nothing else refers to these rows, so replacing them is simpler than comparing them.
+            moduleItems.deleteByModuleId(moduleId);
             moduleItems.saveAll(byId(module.items(), ModuleItemUpload::canvasId).values().stream()
                     .map(item -> moduleItem(moduleId, item)).toList());
         }
@@ -212,8 +217,9 @@ public class CourseImportService {
         return items.stream().collect(Collectors.toMap(id, Function.identity(), (first, last) -> last));
     }
 
-    private static String html(String html, String canvasOrigin) {
-        return HtmlCleaner.clean(text(html), canvasOrigin);
+    /** Null means Canvas didn't show it this time, so what we have stays. */
+    private static String html(String html, String canvasOrigin, String earlier) {
+        return html == null ? earlier : HtmlCleaner.clean(text(html), canvasOrigin);
     }
 
     /** PostgreSQL can't store the NUL character. */

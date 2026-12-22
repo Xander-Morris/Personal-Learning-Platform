@@ -55,7 +55,12 @@ export default function HomePage({ user }: { user: User }) {
         )}
       </div>
 
-      {sync && <SyncStatus sync={sync} />}
+      {sync && (
+        <SyncStatus
+          sync={sync}
+          onRestart={extension.canvasOrigin && !isChoosing ? () => setIsChoosing(true) : undefined}
+        />
+      )}
       {isChoosing && extension.canvasOrigin && (
         <section className="mt-8 max-w-2xl">
           <h2 className="mb-4 text-2xl font-semibold tracking-tight">Choose classes to sync</h2>
@@ -67,7 +72,10 @@ export default function HomePage({ user }: { user: User }) {
           />
         </section>
       )}
-      {!hasCourses && !isRunning && <SetupGuide extension={extension} lastChoice={lastChoice} onStarted={() => {}} />}
+      {/* Also during a sync if the extension is gone, because the sync can't finish without it. */}
+      {!hasCourses && !isChoosing && (!isRunning || !extension.canvasOrigin) && (
+        <SetupGuide extension={extension} lastChoice={lastChoice} />
+      )}
       {hasCourses && (
         <div className="mt-10 grid gap-12 md:grid-cols-[1fr_20rem]">
           <CourseList courses={courses.data} />

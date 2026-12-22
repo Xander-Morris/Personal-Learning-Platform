@@ -26,6 +26,16 @@ export async function fetchCanvas(): Promise<Canvas> {
   return (await request('GET', '/api/canvas')).json()
 }
 
+/** Ends a sync that the extension never started, so the page doesn't wait for it. */
+export async function abandonSync(token: string) {
+  await fetch('/api/canvas/uploads/finish', {
+    method: 'POST',
+    credentials: 'omit',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ outcome: 'FAILED', skipped: [] }),
+  }).catch(() => {})
+}
+
 /** Returns the token that lets the extension upload to this sync. */
 export async function createSync(canvasOrigin: string, courseIds: string[]): Promise<{ token: string }> {
   return (await request('POST', '/api/canvas/syncs', { canvasOrigin, courseIds })).json()

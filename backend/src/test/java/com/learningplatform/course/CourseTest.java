@@ -21,8 +21,8 @@ abstract class CourseTest extends ApiTest {
                  "canvasUrl": "https://canvas.example.edu/courses/1",
                  "syllabusHtml": "<p>Welcome</p><script>alert(1)</script>",
                  "modules": {"complete": %1$s, "items": [
-                   {"canvasId": "20", "name": "Week 2", "position": 2, "items": []},
-                   {"canvasId": "10", "name": "Week 1", "position": 1, "items": [
+                   {"canvasId": "20", "name": "Week 2", "position": 2, "itemsComplete": true, "items": []},
+                   {"canvasId": "10", "name": "Week 1", "position": 1, "itemsComplete": true, "items": [
                      {"canvasId": "102", "title": "Homework", "type": "Assignment", "contentId": "5",
                       "url": "https://canvas.example.edu/b", "position": 2, "indent": 1},
                      {"canvasId": "101", "title": "Slides", "type": "File", "contentId": "7",

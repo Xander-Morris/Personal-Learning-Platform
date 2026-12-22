@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createSync } from '../api/canvas.ts'
+import { abandonSync, createSync } from '../api/canvas.ts'
 import { askExtension } from './extension.ts'
 
 export interface ChosenCourse {
@@ -12,7 +12,12 @@ export function useStartSync(canvasOrigin: string | null, onStarted?: () => void
   return useMutation({
     mutationFn: async (courses: ChosenCourse[]) => {
       const { token } = await createSync(canvasOrigin!, courses.map((course) => course.canvasId))
-      await askExtension({ type: 'start-sync', token, courses }, 10_000)
+      try {
+        await askExtension({ type: 'start-sync', token, courses }, 10_000)
+      } catch (error) {
+        await abandonSync(token)
+        throw error
+      }
     },
     onSuccess: onStarted,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['canvas'] }),

@@ -142,6 +142,18 @@ class CourseApiTests extends CourseTest {
         assertThat(storage.open(key)).isEmpty();
     }
 
+    @Test
+    void removedCourseIsNotPartOfTheNextSync() throws Exception {
+        MockHttpSession ada = signUp("ada@example.com");
+        Sync sync = startSync(ada, "1", "2");
+        filesNeeded(sync, course(true, "", ""));
+
+        perform(delete("/api/courses/" + courseId()).session(ada).with(csrf())).andExpect(status().isNoContent());
+
+        perform(get("/api/canvas").session(ada)).andExpect(jsonPath("$.latestSync.courseIds", contains("2")));
+        uploadCourse(sync, "1", course(true, "", "")).andExpect(status().isForbidden());
+    }
+
     private String courseId() {
         return jdbc.queryForObject("SELECT id FROM courses", String.class);
     }

@@ -8,7 +8,7 @@ interface Props {
   canvasOrigin: string
   /** The classes of the last sync, or null before the first one. */
   lastChoice: string[] | null
-  onDone: () => void
+  onDone?: () => void
   onCancel?: () => void
 }
 

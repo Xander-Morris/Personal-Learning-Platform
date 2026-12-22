@@ -5,10 +5,9 @@ import { canRunExtension } from './extension.ts'
 import type { Extension } from './useExtension.ts'
 
 /** Shown until the first classes arrive. Each step opens when the one before it is done. */
-export default function SetupGuide({ extension, lastChoice, onStarted }: {
+export default function SetupGuide({ extension, lastChoice }: {
   extension: Extension
   lastChoice: string[] | null
-  onStarted: () => void
 }) {
   const { status, canvasOrigin } = extension
   if (status === 'checking') return null
@@ -45,7 +44,7 @@ export default function SetupGuide({ extension, lastChoice, onStarted }: {
           </p>
         </Step>
         <Step number={3} title="Choose classes and sync" waitsFor={isInstalled && canvasOrigin ? undefined : 2}>
-          <ClassChooser canvasOrigin={canvasOrigin!} lastChoice={lastChoice} onDone={onStarted} />
+          <ClassChooser canvasOrigin={canvasOrigin!} lastChoice={lastChoice} />
         </Step>
       </ol>
     </section>
