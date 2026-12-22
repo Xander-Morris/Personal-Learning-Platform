@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -52,6 +53,11 @@ class OllamaModel implements LocalModel {
         try {
             return read(client.post().uri("/api/chat").contentType(MediaType.APPLICATION_JSON)
                     .body(json.writeValueAsString(request)).retrieve().body(byte[].class));
+        } catch (HttpServerErrorException e) {
+            if (canAnswer()) {
+                throw new BadAnswerException("Ollama couldn't answer this question");
+            }
+            throw new ModelOfflineException("Ollama can't run the model " + model, e);
         } catch (HttpClientErrorException.NotFound e) {
             throw new ModelOfflineException("Ollama doesn't have the model " + model, e);
         } catch (ResourceAccessException e) {
@@ -63,6 +69,20 @@ class OllamaModel implements LocalModel {
             throw new BadAnswerException("Ollama reported a problem: " + e.getClass().getSimpleName());
         } finally {
             turn.unlock();
+        }
+    }
+
+    /** Without enough free memory, Ollama runs but refuses everything. Then no text is to blame. */
+    private boolean canAnswer() {
+        var request = Map.of("model", model, "stream", false, "think", false,
+                "options", Map.of("num_ctx", OPTIONS.get("num_ctx"), "num_predict", 1),
+                "messages", List.of(Map.of("role", "user", "content", "Hi")));
+        try {
+            client.post().uri("/api/chat").contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(request))
+                    .retrieve().toBodilessEntity();
+            return true;
+        } catch (RestClientException e) {
+            return false;
         }
     }
 

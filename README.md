@@ -75,7 +75,7 @@ npm test
 
 # Database Changes
 
-Add SQL files such as `V4__create_documents.sql` to `backend/src/main/resources/db/migration`. They run automatically when the backend starts. Don't edit a file once it has run; add a new one instead.
+Add SQL files such as `V5__create_documents.sql` to `backend/src/main/resources/db/migration`. They run automatically when the backend starts. Don't edit a file once it has run; add a new one instead.
 
 # System Ideas
 

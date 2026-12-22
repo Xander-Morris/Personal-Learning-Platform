@@ -19,6 +19,7 @@ import com.learningplatform.study.CurrentClasses;
 import com.learningplatform.study.map.AssignmentLinker.Teaching;
 import com.learningplatform.study.map.AssignmentLinker.Topic;
 import com.learningplatform.study.map.AssignmentLinker.Work;
+import com.learningplatform.study.model.FoundExam;
 import com.learningplatform.study.model.FoundTopic;
 import com.learningplatform.user.AccountGoneException;
 
@@ -97,6 +98,14 @@ class StudyStore {
                 """).param("now", now()).param("user", userId).query(String.class).list();
     }
 
+    /** Items of current classes that gave no usable answer in their present version. */
+    int countFailed(UUID userId) {
+        return jdbc.sql("WITH current_classes AS (" + CurrentClasses.SQL + """
+                ) SELECT count(*) FROM item_readings r JOIN current_classes c ON c.id = r.course_id
+                WHERE r.status = 'FAILED' AND c.user_id = :user
+                """).param("now", now()).param("user", userId).query(Integer.class).single();
+    }
+
     List<String> topicNames(UUID courseId) {
         return jdbc.sql("SELECT name FROM topics WHERE course_id = :course").param("course", courseId)
                 .query(String.class).list();
@@ -104,7 +113,7 @@ class StudyStore {
 
     /** Replaces what an earlier version of the item gave. Topics that are found again stay, and so do their tips. */
     @Transactional
-    void save(Item item, List<FoundTopic> topics, List<DatedExam> exams) {
+    void save(Item item, List<FoundTopic> topics, List<FoundExam> exams) {
         Optional<UUID> reading = record(item, "DONE");
         if (reading.isEmpty()) {
             return;
@@ -124,11 +133,11 @@ class StudyStore {
                     """).param("topic", topicId).param("reading", reading.get())
                     .param("pages", json.writeValueAsString(topic.pages())).update();
         }
-        for (DatedExam exam : exams) {
+        for (FoundExam exam : exams) {
             jdbc.sql("""
-                    INSERT INTO exams (id, reading_id, name, exam_date, sentence)
-                    VALUES (gen_random_uuid(), :reading, :name, :date, :sentence)
-                    """).param("reading", reading.get()).param("name", exam.name()).param("date", exam.date())
+                    INSERT INTO exams (id, reading_id, name, sentence)
+                    VALUES (gen_random_uuid(), :reading, :name, :sentence)
+                    """).param("reading", reading.get()).param("name", exam.name())
                     .param("sentence", exam.sentence()).update();
         }
         deleteTopicsWithoutSource();
@@ -185,17 +194,6 @@ class StudyStore {
                 UPDATE item_readings SET status = 'RETRY' WHERE status = 'FAILED' AND attempts < :max
                   AND course_id IN (SELECT id FROM courses WHERE user_id = :user)
                 """).param("max", MAX_ATTEMPTS).param("user", event.userId()).update();
-    }
-
-    /** The first and last moment of a class. Without dates of its own, two weeks around its first and last deadline. */
-    record Term(Timestamp startsAt, Timestamp endsAt) {}
-
-    Term term(UUID courseId) {
-        return jdbc.sql("""
-                SELECT COALESCE(c.starts_at, min(a.due_at) - INTERVAL '14 days') AS starts_at,
-                  COALESCE(c.ends_at, max(a.due_at) + INTERVAL '14 days') AS ends_at
-                FROM courses c LEFT JOIN assignments a ON a.course_id = c.id WHERE c.id = :course GROUP BY c.id
-                """).param("course", courseId).query(Term.class).optional().orElse(new Term(null, null));
     }
 
     /** Current classes in which everything has been read, of people who haven't paused reading. */
@@ -255,6 +253,13 @@ class StudyStore {
     boolean isPaused(UUID userId) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM study_settings WHERE user_id = :user AND paused)")
                 .param("user", userId).query(Boolean.class).single();
+    }
+
+    boolean isClassPaused(UUID courseId) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM study_settings s JOIN courses c ON c.user_id = s.user_id
+                WHERE c.id = :course AND s.paused)
+                """).param("course", courseId).query(Boolean.class).single();
     }
 
     void setPaused(UUID userId, boolean paused) {

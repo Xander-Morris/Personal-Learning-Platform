@@ -78,6 +78,15 @@ class RankingTests {
     }
 
     @Test
+    void missingWorkDoesNotPushOutUpcomingWork() {
+        for (int day = 1; day <= 5; day++) {
+            add(due("Missing " + day, -day).missing());
+        }
+        work("Tomorrow", 1);
+        assertThat(doNext()).containsExactly("Missing 4", "Missing 3", "Missing 2", "Missing 1", "Tomorrow");
+    }
+
+    @Test
     void startsWithTheMaterialThatCoversMost() {
         UUID a = topic("Limits", -3, new Source("Notes", List.of(1), "n"), new Source("Slides", List.of(9, 3), "s"));
         UUID b = topic("Chain rule", -3, new Source("Slides", List.of(3, 4), "s"));
@@ -177,15 +186,15 @@ class RankingTests {
             """)
     void reviewsBeforeAnExam(int days, String source, String reason) {
         topic("Limits", -40);
-        exams.add(new Exam("Midterm", TODAY.plusDays(days), source));
+        exams.add(new Exam("Midterm", TODAY.plusDays(days), source, null));
         assertThat(rank().review()).extracting(TopicItem::reason)
                 .isEqualTo(reason == null ? List.of() : List.of(reason));
     }
 
     @Test
     void examsCoverWhatCameAfterThePreviousOne() {
-        exams.add(new Exam("Exam 1", TODAY.minusDays(30), null));
-        exams.add(new Exam("Exam 2", TODAY.plusDays(5), null));
+        exams.add(new Exam("Exam 1", TODAY.minusDays(30), null, null));
+        exams.add(new Exam("Exam 2", TODAY.plusDays(5), null, null));
         topic("Before", -31);
         topic("On the day", -30);
         topic("After", -29);
@@ -195,8 +204,8 @@ class RankingTests {
 
     @Test
     void aFinalCoversEverything() {
-        exams.add(new Exam("Exam 1", TODAY.minusDays(30), null));
-        exams.add(new Exam("Final Exam", TODAY.plusDays(5), null));
+        exams.add(new Exam("Exam 1", TODAY.minusDays(30), null, null));
+        exams.add(new Exam("Final Exam", TODAY.plusDays(5), null, null));
         topic("Before", -31);
         topic("No date", null);
         assertThat(review()).containsExactly("Before", "No date");
@@ -205,7 +214,7 @@ class RankingTests {
     @Test
     void examsOnlyCountInTheirOwnClass() {
         topics.add(new Topic(UUID.randomUUID(), UUID.randomUUID(), "CSE", "Loops", TODAY.minusDays(40), List.of(), List.of()));
-        exams.add(new Exam("Final", TODAY.plusDays(5), null));
+        exams.add(new Exam("Final", TODAY.plusDays(5), null, null));
         assertThat(review()).isEmpty();
     }
 
@@ -220,7 +229,7 @@ class RankingTests {
 
     @Test
     void ordersByReasonsAndStopsAtFive() {
-        exams.add(new Exam("Midterm", TODAY.plusDays(9), null));
+        exams.add(new Exam("Midterm", TODAY.plusDays(9), null, null));
         UUID scored = topic("Scored", -40);
         add(due("Quiz 2", -30).scored(6, 10).uses(scored));
         tipped("Tipped", -40);
@@ -234,7 +243,7 @@ class RankingTests {
 
     @Test
     void reviewsWhatTheClassUsesMostWhenReasonsAreEqual() {
-        exams.add(new Exam("Final Exam", TODAY.plusDays(5), null));
+        exams.add(new Exam("Final Exam", TODAY.plusDays(5), null, null));
         topic("A rare one", -40, source("a"));
         topic("Taught twice", -40, source("a"), source("b"));
         UUID used = topic("Used twice", -40, source("a"));
@@ -249,9 +258,9 @@ class RankingTests {
         topics.add(new Topic(UUID.randomUUID(), other, "CSE", "Loops", TODAY.minusDays(40),
                 List.of(source("a"), source("b")), List.of()));
         topic("Matrices", -40, source("a"));
-        exams.add(new Exam("Final Exam", TODAY.plusDays(5), null));
+        exams.add(new Exam("Final Exam", TODAY.plusDays(5), null, null));
         var snapshot = new Snapshot(work, topics, Map.of(COURSE, exams,
-                other, List.of(new Exam("Final Exam", TODAY.plusDays(12), null))), Set.of(), Map.of());
+                other, List.of(new Exam("Final Exam", TODAY.plusDays(12), null, null))), Set.of(), Map.of());
         assertThat(names(Ranking.rank(snapshot, TODAY).review().stream())).containsExactly("Matrices", "Loops");
     }
 
@@ -264,11 +273,34 @@ class RankingTests {
 
     @Test
     void showsATopicInOnePartOnly() {
-        tipped("New", -3);
-        tipped("Known for a while", -17);
-        work("Lab 6", 2, topics.get(0).id(), topics.get(1).id());
+        UUID isNew = topic("New", -3);
+        UUID known = topic("Known for a while", -22);
+        work("Lab 6", 2, isNew, known);
         assertThat(learn()).containsExactly("New");
         assertThat(review()).containsExactly("Known for a while");
+    }
+
+    @Test
+    void aTipOrALowScoreMovesANewTopicToReview() {
+        tipped("Tipped", -3);
+        add(due("Quiz 2", -1).scored(2, 10).uses(topic("Scored", -3)));
+        assertThat(learn()).isEmpty();
+        assertThat(review()).containsExactly("Tipped", "Scored");
+    }
+
+    @Test
+    void aFinishedExamIsNoReasonToReviewButStillABoundary() {
+        UUID handedIn = add(due("Exam 1", 3).submitted());
+        UUID dismissed = work("Exam 2", 5);
+        dismissedWork.add(dismissed);
+        topic("Limits", -40);
+        exams.add(new Exam("Exam 1", TODAY.plusDays(3), null, handedIn));
+        exams.add(new Exam("Exam 2", TODAY.plusDays(5), null, dismissed));
+        exams.add(new Exam("Exam 3", TODAY.plusDays(9), null, null));
+        assertThat(review()).isEmpty();
+
+        exams.add(new Exam("Final Exam", TODAY.plusDays(12), null, null));
+        assertThat(rank().review()).extracting(TopicItem::reason).containsExactly("Final Exam is in 12 days.");
     }
 
     // Dismissals
@@ -281,7 +313,7 @@ class RankingTests {
         dismissedTopics.put(topic, Set.of("score:" + quiz));
         assertThat(review()).isEmpty();
 
-        exams.add(new Exam("Midterm", TODAY.plusDays(9), null));
+        exams.add(new Exam("Midterm", TODAY.plusDays(9), null, null));
         assertThat(review()).containsExactly("Limits");
     }
 

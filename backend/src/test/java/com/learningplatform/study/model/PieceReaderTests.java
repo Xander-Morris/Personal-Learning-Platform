@@ -46,4 +46,17 @@ class PieceReaderTests {
         assertThat(new PieceReader(model).exams("Syllabus", PIECE))
                 .containsExactly(new FoundExam("Exam 2", "EXAM 2 (Fr. 11/13) covers 3.1-3.6"));
     }
+
+    @Test
+    void refusesAnInventedNameAndACutOffDate() {
+        var piece = new Piece(new TreeSet<>(List.of(1)), "[Page 1]\nExam 1 is on 9/15.");
+        var model = new FakeModel(question -> """
+                {"exams": [
+                  {"name": "Final Exam 7", "sentence": "Exam 1 is on 9/15"},
+                  {"name": "Exam 1", "sentence": "Exam 1 is on 9/1"}]}
+                """);
+
+        assertThat(new PieceReader(model).exams("Syllabus", piece))
+                .containsExactly(new FoundExam("Exam", "Exam 1 is on 9/15"));
+    }
 }

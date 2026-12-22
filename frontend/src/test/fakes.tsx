@@ -19,6 +19,7 @@ export const calculus: CourseSummary = {
   termName: 'Spring 2027',
   canvasUrl: `${CANVAS}/courses/1`,
   syncedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+  current: true,
 }
 
 export const homework: WorkItem = {
@@ -32,7 +33,7 @@ export function today(more: Partial<Today> = {}): Today {
 }
 
 export function reading(more: Partial<Reading> = {}): Reading {
-  return { left: 0, skipped: [], paused: false, offline: false, ...more }
+  return { left: 0, failed: 0, skipped: [], paused: false, offline: false, ...more }
 }
 
 export function sync(more: Partial<CanvasSync> = {}): CanvasSync {

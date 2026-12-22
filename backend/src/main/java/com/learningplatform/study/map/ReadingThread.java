@@ -10,6 +10,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.learningplatform.canvas.ClassSwitchedOnEvent;
 import com.learningplatform.canvas.SyncFinishedEvent;
 import com.learningplatform.study.ReadingWakeEvent;
 
@@ -34,7 +35,8 @@ class ReadingThread {
     }
 
     /** After the commit, or the thread might look before the new material is there. */
-    @TransactionalEventListener(classes = {SyncFinishedEvent.class, ReadingWakeEvent.class}, fallbackExecution = true)
+    @TransactionalEventListener(classes = {SyncFinishedEvent.class, ClassSwitchedOnEvent.class,
+            ReadingWakeEvent.class}, fallbackExecution = true)
     void wake() {
         wakes.release();
     }

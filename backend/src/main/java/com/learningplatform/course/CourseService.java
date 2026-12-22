@@ -1,14 +1,19 @@
 package com.learningplatform.course;
 
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.learningplatform.course.dto.CourseSummary;
+import com.learningplatform.study.CurrentClasses;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -18,12 +23,17 @@ import lombok.RequiredArgsConstructor;
 class CourseService {
     private final CourseRepository courses;
     private final ApplicationEventPublisher events;
+    private final JdbcClient jdbc;
+    private final Clock clock;
 
     @Transactional
     List<CourseSummary> list(UUID userId) {
+        Set<UUID> current = jdbc.sql("SELECT id FROM (%s) c WHERE user_id = :user".formatted(CurrentClasses.SQL))
+                .param("now", Timestamp.from(clock.instant())).param("user", userId).query(UUID.class).set();
         return courses.findByUserIdOrderByCodeAscNameAsc(userId).stream()
                 .map(course -> new CourseSummary(course.getId(), course.getCanvasId(), course.getName(),
-                        course.getCode(), course.getTermName(), course.getCanvasUrl(), course.getSyncedAt()))
+                        course.getCode(), course.getTermName(), course.getCanvasUrl(), course.getSyncedAt(),
+                        current.contains(course.getId())))
                 .toList();
     }
 

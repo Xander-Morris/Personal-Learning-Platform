@@ -1,7 +1,9 @@
 package com.learningplatform.study.model;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.SortedSet;
 import java.util.TreeSet;
@@ -54,20 +56,23 @@ public class PieceReader {
     }
 
     public List<FoundExam> exams(String title, Piece piece) {
-        String text = lettersAndDigits(piece.text());
+        String text = words(piece.text());
         List<FoundExam> exams = new ArrayList<>();
         for (JsonNode exam : model.ask(EXAMS, title + "\n\n" + piece.text(), EXAMS_FORM).path("exams")) {
             String sentence = exam.path("sentence").asString("").strip();
-            String compared = lettersAndDigits(sentence);
-            if (!compared.isEmpty() && text.contains(compared)) {
-                exams.add(new FoundExam(exam.path("name").asString("").strip(), sentence));
+            String compared = words(sentence);
+            if (!compared.isBlank() && text.contains(compared)) {
+                String name = exam.path("name").asString("").strip();
+                boolean isInvented = name.isEmpty() || !Arrays.stream(words(name).strip().split(" "))
+                        .allMatch(word -> compared.contains(" " + word + " "));
+                exams.add(new FoundExam(isInvented ? "Exam" : name, sentence));
             }
         }
         return exams;
     }
 
-    /** The model may change spacing and punctuation when it copies. */
-    private static String lettersAndDigits(String text) {
-        return text.toLowerCase().replaceAll("[^\\p{L}\\p{N}]+", "");
+    /** Whole words with a space around each. The model may change spacing and punctuation when it copies. */
+    private static String words(String text) {
+        return (" " + text.toLowerCase(Locale.ROOT) + " ").replaceAll("[^\\p{L}\\p{N}]+", " ");
     }
 }

@@ -32,7 +32,7 @@ function action({ left, paused, offline }: Reading) {
   if (paused) return { text: `Reading your class material is paused, with ${items}.`, button: 'Continue', paused: false }
   if (offline) {
     return {
-      text: 'Topics aren’t being read, because Ollama isn’t running. Start Ollama on the computer that runs this site.',
+      text: 'Topics aren’t being read, because Ollama isn’t running or can’t load the model. Start it on the computer that runs this site, and close programs that use a lot of graphics memory.',
       button: 'Try again',
       paused: false,
     }

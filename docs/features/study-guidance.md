@@ -20,20 +20,20 @@ Without Ollama, **Do next** still works from deadlines. Topics need the model.
 
 Topics that are still equal are ordered by how much of the class they are in: the files and pages that teach them, plus the work that uses them. This matters most before a final, which covers everything.
 
-Each part shows at most five items. A topic is in one part only: Learn while it is new, otherwise Review.
+Each part shows at most five items. In **Do next**, missing work only gets the places that upcoming work leaves. A topic is in one part only: Learn while it is new, otherwise Review. A tip or a low score brings even a new topic to Review.
 
 Reasons to review, strongest first:
 
 1. You added a tip about it.
 2. You scored under 75% on work that uses it.
-3. An exam within 14 days covers it.
+3. An exam within 14 days covers it. A final covers everything. Any other exam covers what was taught since the one before. An exam that you handed in, or marked as done, no longer counts.
 4. Work due within 14 days uses it, and it was taught over 3 weeks ago.
 
 **I've done this** hides work that Canvas can't see, such as paper hand-ins. **I know this** hides a topic until there is a new reason to show it. Both can be undone until you leave the page.
 
 ## Tips
 
-A tip is a sentence about what you find hard. It is always optional. Written on the home page, it goes to the model, which looks for its topics. Written on a topic's page, it belongs to that topic at once. Its topics move to Review, and their explanations address it. **I've sorted this** ends that.
+A tip is a sentence about what you find hard. It is always optional. Written on the home page, it goes to the model, which looks for its topics. Written on a topic's page, it belongs to that topic at once. Its topics move to Review, and their explanations address it. **I've sorted this** ends that. After you rewrite a tip from the home page, its topics are looked for again.
 
 A tip that fits no topic is kept, and tried again after each refresh.
 
@@ -53,13 +53,14 @@ flowchart LR
 
 ### Reading
 
-One background thread reads one item at a time. It starts when the backend starts, after each sync, when you press **Continue** or **Try again**, and when you add a tip.
+One background thread reads one item at a time. It starts when the backend starts, after each sync, when you press **Continue** or **Try again**, when you switch a class on, and when you add a tip.
 
 - **Order:** upcoming assignments, the syllabus, announcements, then files and pages from the newest module back. The most useful material comes first.
 - **Topics** come only from files and pages. Everything else is searched only for exam dates.
 - **Nothing is read twice.** The version of each item is saved. A replaced file replaces its topics, and tips stay on topics that are found again.
-- **A bad answer** marks the item as failed. It is tried again after the next sync, three times at most.
-- **If Ollama is off,** nothing is marked as failed. Reading waits.
+- **A bad answer** marks the item as failed. It is tried again after the next sync, three times at most. Settings shows how many failed.
+- **If Ollama is off or can't load the model,** nothing is marked as failed. Reading waits.
+- **Pause** takes effect after the question that is being answered, usually within seconds.
 - **The first read is long.** Two classes with about 570 items took about an hour. Later ones cover only what is new.
 
 ### Checks
@@ -69,7 +70,8 @@ A small model makes mistakes, so code checks each answer:
 | Answer | Kept only if |
 |---|---|
 | A topic | It names a page that is in the text, and isn't about logistics or grading |
-| An exam date | Its sentence is really in the source, names an exam, gives exactly one day, and that day is within the class |
+| An exam date | Its sentence is really in the source, names an exam, gives exactly one day, and that day is within the class. The day is worked out each time, because Canvas may tell only later when a class ends |
+| An exam's name | Its words are in that sentence. Otherwise it is just called "Exam" |
 
 An exam that is an assignment in Canvas uses Canvas's date. A date from a text is shown with its source.
 
@@ -108,7 +110,7 @@ A topic's explanation is written the first time you open it, from at most 9,000 
 
 | Problem | Try |
 |---|---|
-| "Topics aren't being read, because Ollama isn't running" | Start Ollama, then press **Try again**. If it is running, download the model with the command above. |
+| "Topics aren't being read" | Start Ollama, then press **Try again**. If it is running, download the model with the command above, or close programs that use much graphics memory. |
 | The computer is slow, or a game stutters | Press **Pause**. The model uses the graphics card. |
 | "None of your classes are running right now" | Normal between terms. Switch an ended class on in Settings to use it. |
 | A topic or link is wrong | Open its sources and check. **I know this** hides it. |

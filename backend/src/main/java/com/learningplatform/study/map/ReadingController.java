@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/reading")
 @RequiredArgsConstructor
 class ReadingController {
-    record Reading(int left, List<String> skipped, boolean paused, boolean offline) {}
+    record Reading(int left, int failed, List<String> skipped, boolean paused, boolean offline) {}
 
     record PauseRequest(@NotNull Boolean paused) {}
 
@@ -36,8 +36,8 @@ class ReadingController {
     @GetMapping
     Reading get(Principal principal) {
         UUID userId = CurrentUser.id(principal);
-        return new Reading(store.countUnread(userId), store.filesWithoutText(userId), store.isPaused(userId),
-                worker.isOffline());
+        return new Reading(store.countUnread(userId), store.countFailed(userId), store.filesWithoutText(userId),
+                store.isPaused(userId), worker.isOffline());
     }
 
     @PutMapping("/paused")

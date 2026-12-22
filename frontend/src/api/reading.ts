@@ -3,6 +3,8 @@ import { request } from './client.ts'
 /** How far the local model is with reading class material. */
 export interface Reading {
   left: number
+  /** Items that gave no usable answer. */
+  failed: number
   /** Names of files without text, such as pictures. */
   skipped: string[]
   paused: boolean

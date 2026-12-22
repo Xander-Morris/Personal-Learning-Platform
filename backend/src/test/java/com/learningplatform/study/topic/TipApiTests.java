@@ -142,6 +142,21 @@ class TipApiTests extends StudyTest {
     }
 
     @Test
+    void looksForTopicsAgainWhenAMatchedTipIsRewritten() throws Exception {
+        readTopic("Limits");
+        String id = add(ada, "{\"text\": \"Limits\"}");
+        model.answer(question -> "{\"numbers\": [0]}");
+        worker.work();
+        tips(ada).andExpect(jsonPath("$[0].topics", hasSize(1)));
+
+        change(ada, id, "{\"text\": \"Limits\"}");
+        tips(ada).andExpect(jsonPath("$[0].topics", hasSize(1)));
+
+        change(ada, id, "{\"text\": \"Eigenvalues\"}");
+        tips(ada).andExpect(jsonPath("$[0].topics", empty())).andExpect(jsonPath("$[0].matched").value(false));
+    }
+
+    @Test
     void refusesEmptyAndLongTips() throws Exception {
         for (String text : new String[] {"", "   ", "x".repeat(501)}) {
             sendJson(post("/api/tips").session(ada), "{\"text\": \"%s\"}".formatted(text)).andExpect(status().isBadRequest());

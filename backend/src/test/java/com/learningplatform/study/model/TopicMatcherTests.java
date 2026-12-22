@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,7 @@ class TopicMatcherTests {
     void recognisesTheSameNameWithoutAsking() {
         var model = new FakeModel(question -> "{}");
 
-        assertThat(new TopicMatcher(model).match(List.of("Eigenvalues", "Gram-Schmidt Process", "Class"),
+        assertThat(match(model, List.of("Eigenvalues", "Gram-Schmidt Process", "Class"),
                 List.of("eigenvalue", "Gram Schmidt process", "Classes")))
                 .containsOnly(entry("eigenvalue", "Eigenvalues"), entry("Gram Schmidt process", "Gram-Schmidt Process"),
                         entry("Classes", "Class"));
@@ -25,7 +26,7 @@ class TopicMatcherTests {
     void ignoresTheOrderAroundAnd() {
         var model = new FakeModel(question -> "{}");
 
-        assertThat(new TopicMatcher(model).match(List.of("Validation and Verification", "Matrix of a Map"),
+        assertThat(match(model, List.of("Validation and Verification", "Matrix of a Map"),
                 List.of("Verification & validation")))
                 .containsOnly(entry("Verification & validation", "Validation and Verification"));
         assertThat(model.questions).isEmpty();
@@ -35,7 +36,7 @@ class TopicMatcherTests {
     void doesNotAskWhenThereIsNothingToCompareWith() {
         var model = new FakeModel(question -> "{}");
 
-        assertThat(new TopicMatcher(model).match(List.of(), List.of("Matrix powers", "Matrix Powers")))
+        assertThat(match(model, List.of(), List.of("Matrix powers", "Matrix Powers")))
                 .containsOnly(entry("Matrix powers", "Matrix Powers"), entry("Matrix Powers", "Matrix Powers"));
         assertThat(model.questions).isEmpty();
     }
@@ -47,7 +48,7 @@ class TopicMatcherTests {
                              {"new": 9, "sameAs": 0}]}
                 """);
 
-        assertThat(new TopicMatcher(model).match(List.of("Singular Value Decomposition", "Diagonalization"),
+        assertThat(match(model, List.of("Singular Value Decomposition", "Diagonalization"),
                 List.of("Matrix trace", "SVD", "Projections")))
                 .containsOnly(entry("Matrix trace", "Singular Value Decomposition"),
                         entry("Projections", "Projections"), entry("SVD", "SVD"));
@@ -65,10 +66,9 @@ class TopicMatcherTests {
     @Test
     void asksTheSameWhateverTheOrder() {
         var model = new FakeModel(question -> "{\"matches\": []}");
-        var matcher = new TopicMatcher(model);
 
-        matcher.match(List.of("A", "B"), List.of("Norms", "norm of a matrix", "Rank"));
-        matcher.match(List.of("B", "A"), List.of("Rank", "Norms", "norm of a matrix"));
+        match(model, List.of("A", "B"), List.of("Norms", "norm of a matrix", "Rank"));
+        match(model, List.of("B", "A"), List.of("Rank", "Norms", "norm of a matrix"));
 
         assertThat(model.questions).hasSize(2);
         assertThat(model.questions.get(0)).isEqualTo(model.questions.get(1));
@@ -80,7 +80,7 @@ class TopicMatcherTests {
                 ? "{\"matches\": [{\"new\": 0, \"sameAs\": 1}]}" : "{\"matches\": []}");
         List<String> existing = IntStream.range(0, 400).mapToObj("Topic %03d"::formatted).toList();
 
-        assertThat(new TopicMatcher(model).match(existing, List.of("Limits")))
+        assertThat(match(model, existing, List.of("Limits")))
                 .containsOnly(entry("Limits", "Topic 301"));
         assertThat(model.questions).hasSize(2).allSatisfy(question ->
                 assertThat(question.text().lines().filter(line -> line.contains("Topic ")).count()).isLessThanOrEqualTo(300));
@@ -90,9 +90,13 @@ class TopicMatcherTests {
     void asksAboutTwentyAtATime() {
         var model = new FakeModel(question -> "{\"matches\": []}");
 
-        new TopicMatcher(model).match(List.of("Limits"),
+        match(model, List.of("Limits"),
                 IntStream.range(0, 45).mapToObj(number -> "Topic " + number).toList());
 
         assertThat(model.questions).hasSize(3);
+    }
+
+    private static Map<String, String> match(FakeModel model, List<String> existing, List<String> found) {
+        return new TopicMatcher(model).match(existing, found, () -> {});
     }
 }

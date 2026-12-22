@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { courseLabel } from '../format.ts'
-import { CANVAS, fakeBackend, fakeExtension, homework, reading, renderApp, today } from '../test/fakes.tsx'
+import { calculus, CANVAS, fakeBackend, fakeExtension, homework, reading, renderApp, today } from '../test/fakes.tsx'
 import { pageList } from './pageList.ts'
 
 const recursion = { topicId: 't2', name: 'Recursion', courseCode: 'CSE 101', reason: 'New this week, and Lab 6 uses it.' }
@@ -114,7 +114,7 @@ test('says when Ollama is off, and can try again', async () => {
     'PUT /api/reading/paused': () => void (offline = false),
   })
 
-  expect(await screen.findByText(/Topics aren’t being read, because Ollama isn’t running\./)).toBeInTheDocument()
+  expect(await screen.findByText(/Topics aren’t being read, because Ollama isn’t running or can’t load the model/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Homework 4' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
@@ -158,3 +158,19 @@ test.each([
   ['Notes.pdf', [3], 'page 3'], ['Notes.pdf', [1, 2, 3, 7], 'pages 1–3, 7'], ['Deck.PPTX', [4], 'slide 4'],
   ['Notes.pdf', [1, 3, 5, 7, 9], 'pages 1, 3, 5 and more'], ['Essay.docx', [1], null], ['Week 1', [1], null],
 ])('names the pages of %s %j', (title, pages, text) => expect(pageList(title, pages)).toBe(text))
+
+test('says how many items could not be read', async () => {
+  fakeBackend({ 'GET /api/canvas': connected, 'GET /api/reading': reading({ failed: 2 }) })
+  fakeExtension(() => null)
+  renderApp('/settings')
+  expect(await screen.findByText(/2 items couldn’t be read/)).toBeInTheDocument()
+  expect(screen.queryByText('Everything has been read.')).not.toBeInTheDocument()
+})
+
+test('shows an ended class as switched off, without the extension', async () => {
+  fakeBackend({ 'GET /api/canvas': connected, 'GET /api/courses': [calculus, { ...calculus, id: 'c2', canvasId: '2', name: 'Physics I', current: false }] })
+  fakeExtension(() => null)
+  renderApp('/settings')
+  expect(await screen.findByRole('checkbox', { name: 'Calculus I' }, { timeout: 3000 })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: 'Physics I' })).not.toBeChecked()
+})

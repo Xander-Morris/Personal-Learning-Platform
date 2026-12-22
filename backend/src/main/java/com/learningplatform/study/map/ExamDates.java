@@ -23,6 +23,14 @@ final class ExamDates {
     private static final Predicate<String> AROUND_EXAM =
             Pattern.compile("(?i)\\b(reviews?|practice|sample|upload|make-?up)\\b").asPredicate();
 
+    /** Titles are short, so "final" alone must be the last word: a "Final Sprint Demo" isn't an exam. */
+    private static final Predicate<String> EXAM_TITLE = Pattern.compile(
+            "(?i)\\b(exams?|midterms?|tests?\\s*#?\\d+|finals)\\b|\\bfinal\\s*($|[(:])").asPredicate();
+    private static final Predicate<String> OTHER_WORK = Pattern.compile("""
+            (?i)\\b(study\\s*guides?|corrections?|prep(aration)?|projects?|demos?|surveys?|feedback|reflections?
+            |papers?|essays?|reports?|presentations?|cheat\\s*sheets?)\\b
+            """, Pattern.COMMENTS).asPredicate();
+
     private static final Pattern DATE = Pattern.compile("""
             (?i)(?:\\b(?<weekday>mon|tue|wed|thu|fri|sat|sun|fr)[a-z]*\\.?,?\\s+(?:the\\s+)?)?
             (?:(?<![\\d/.-])(?<month>\\d{1,2})/(?<day>\\d{1,2})(?:/(?<year>\\d{4}|\\d{2}))?(?![\\d/])
@@ -33,14 +41,14 @@ final class ExamDates {
 
     private ExamDates() {}
 
-    /** Whether the text names an exam itself, and not a review or other work around it. */
-    static boolean isExam(String text) {
-        return EXAM.test(text) && !AROUND_EXAM.test(text);
+    /** Whether a title is that of an exam itself, and not of a review or other work around it. */
+    static boolean isExam(String title) {
+        return EXAM_TITLE.test(title) && !AROUND_EXAM.test(title) && !OTHER_WORK.test(title);
     }
 
     /** The one day within the class that the sentence gives for an exam. */
     static Optional<LocalDate> check(String sentence, LocalDate start, LocalDate end) {
-        if (!isExam(sentence)) {
+        if (!EXAM.test(sentence) || AROUND_EXAM.test(sentence)) {
             return Optional.empty();
         }
         List<LocalDate> days = DATE.matcher(sentence).results()

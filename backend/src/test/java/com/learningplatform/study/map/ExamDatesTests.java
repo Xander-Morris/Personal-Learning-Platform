@@ -1,6 +1,7 @@
 package com.learningplatform.study.map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -64,13 +65,14 @@ class ExamDatesTests extends StudyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Exam 1", "Midterm", "MAT 343 Final Exam", "Final"})
+    @ValueSource(strings = {"Exam 1", "Midterm", "MAT 343 Final Exam", "Final", "MAT 343 Final", "Finals"})
     void recognisesExamsInCanvas(String title) {
         assertThat(ExamDates.isExam(title)).isTrue();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Exam 1 Review", "Practice Midterm", "Exam 2 Upload", "Final Project", "Example 3", "Homework 1"})
+    @ValueSource(strings = {"Exam 1 Review", "Practice Midterm", "Exam 2 Upload", "Final Project", "Example 3", "Homework 1",
+            "Exam 1 Study Guide", "Exam 2 Corrections", "Final Team Project", "Final Sprint Demo", "Midterm Survey", "Final Report"})
     void leavesOutWorkAroundExams(String title) {
         assertThat(ExamDates.isExam(title)).isFalse();
     }
@@ -90,8 +92,8 @@ class ExamDatesTests extends StudyTest {
 
         worker.work();
 
-        assertThat(exams.of(course)).containsExactly(new Exam("Exam 1", today.plusDays(10), null),
-                new Exam("Exam 2", today.plusDays(20), "News"));
+        assertThat(exams.of(course)).extracting(Exam::name, Exam::date, Exam::source).containsExactly(
+                tuple("Exam 1", today.plusDays(10), null), tuple("Exam 2", today.plusDays(20), "News"));
     }
 
     @Test
@@ -109,6 +111,35 @@ class ExamDatesTests extends StudyTest {
         worker.work();
 
         assertThat(exams.of(course)).extracting(Exam::source).containsExactly("A");
+    }
+
+    @Test
+    void findsAnExamOnceTheDatesOfTheClassAreKnown() throws Exception {
+        UUID course = course(adaId, "MAT");
+        LocalDate today = LocalDate.now(clock);
+        jdbc.update("UPDATE courses SET ends_at = ? WHERE id = ?", at(today.plusDays(10)), course);
+        announcement(course, "News", "<p>The final exam is on %s.</p>".formatted(today.plusDays(40)), at(-1));
+        model.answer(question -> "{\"exams\": [{\"name\": \"Final exam\", \"sentence\": \"%s\"}]}"
+                .formatted(question.text().lines().toList().getLast()));
+        worker.work();
+        assertThat(exams.of(course)).isEmpty();
+
+        jdbc.update("UPDATE courses SET ends_at = ? WHERE id = ?", at(today.plusDays(50)), course);
+        worker.work();
+
+        assertThat(model.questions).hasSize(1);
+        assertThat(exams.of(course)).extracting(Exam::name, Exam::date).containsExactly(tuple("Final exam", today.plusDays(40)));
+    }
+
+    @Test
+    void leavesOutAQuizThatIsNamedBesideAnExam() throws Exception {
+        UUID course = course(adaId, "MAT");
+        announcement(course, "News", "<p>Quiz 3 is on %s, before the midterm.</p>"
+                .formatted(LocalDate.now(clock).plusDays(5)), at(-1));
+        model.answer(question -> "{\"exams\": [{\"name\": \"Quiz 3\", \"sentence\": \"%s\"}]}"
+                .formatted(question.text().lines().toList().getLast()));
+        worker.work();
+        assertThat(exams.of(course)).isEmpty();
     }
 
     private Timestamp at(LocalDate day) {

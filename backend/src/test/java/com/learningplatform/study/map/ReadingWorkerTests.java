@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -205,6 +206,59 @@ class ReadingWorkerTests extends StudyTest {
         model.answer(question -> question.text().startsWith("Topics:") ? NOTHING : topics("Integrals"));
         worker.work();
         assertThat(strings(links)).containsExactly("Homework 6.1: Integrals");
+    }
+
+    @Test
+    void pausesWhileLinkingAssignments() throws Exception {
+        UUID course = course(adaId, "MAT");
+        page(course, "Notes", "<p>x</p>");
+        for (int number = 0; number < 3; number++) {
+            assignment(course, "Essay " + number, "<p>" + "Compare both ways to do it. ".repeat(10) + "</p>", at(3));
+        }
+        model.answer(question -> {
+            if (question.text().startsWith("Topics:")) {
+                pause(ada, true);
+                return NOTHING;
+            }
+            return topics("Limits");
+        });
+        worker.work();
+        assertThat(titles()).filteredOn("Topics:"::equals).hasSize(1);
+    }
+
+    @Test
+    void pausesWhileComparingTopics() throws Exception {
+        UUID course = course(adaId, "MAT");
+        page(course, "A", "<p>x</p>");
+        page(course, "B", "<p>x</p>");
+        model.answer(question -> {
+            if (question.text().startsWith("Existing topics:")) {
+                pause(ada, true);
+                return NOTHING;
+            }
+            return question.text().startsWith("A") ? topics("Limits")
+                    : topics(IntStream.range(0, 45).mapToObj(number -> "Topic " + number).toArray(String[]::new));
+        });
+        worker.work();
+        assertThat(model.questions).filteredOn(question -> question.text().startsWith("Existing topics:")).hasSize(1);
+        assertThat(strings("SELECT name FROM topics")).containsExactly("Limits");
+        perform(get("/api/reading").session(ada)).andExpect(jsonPath("$.left").value(1));
+    }
+
+    @Test
+    void aFileThatBreaksTheReaderDoesNotStopTheRest() throws Exception {
+        UUID course = course(adaId, "MAT");
+        page(course, "Bad", "<p>x</p>");
+        page(course, "Good", "<p>x</p>");
+        model.answer(question -> {
+            if (question.text().startsWith("Bad")) {
+                throw new NoClassDefFoundError("missing");
+            }
+            return topics("Limits");
+        });
+        worker.work();
+        assertThat(strings("SELECT name FROM topics")).containsExactly("Limits");
+        perform(get("/api/reading").session(ada)).andExpect(jsonPath("$.failed").value(1));
     }
 
     @Test

@@ -15,10 +15,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.learningplatform.ApiTest;
 
+@RecordApplicationEvents
 class CanvasSyncApiTests extends ApiTest {
     private static final String PROGRESS = """
             {"currentStep": "Reading Calculus", "filesTotal": 4, "filesDone": 1}
@@ -190,6 +193,15 @@ class CanvasSyncApiTests extends ApiTest {
     @Test
     void refusesAChoiceForSomethingThatIsNotAClass() throws Exception {
         choose(signUp("ada@example.com"), "abc", true).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void switchingAClassOnWakesTheReader(ApplicationEvents events) throws Exception {
+        MockHttpSession ada = signUp("ada@example.com");
+        choose(ada, "1", false);
+        assertThat(events.stream(ClassSwitchedOnEvent.class)).isEmpty();
+        choose(ada, "1", true);
+        assertThat(events.stream(ClassSwitchedOnEvent.class)).hasSize(1);
     }
 
     private ResultActions choose(MockHttpSession session, String canvasId, boolean included) throws Exception {

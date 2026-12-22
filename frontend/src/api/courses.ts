@@ -8,6 +8,8 @@ export interface CourseSummary {
   termName: string | null
   canvasUrl: string
   syncedAt: string
+  /** Whether it gives suggestions now, by its dates or by your choice. */
+  current: boolean
 }
 
 export async function fetchCourses(): Promise<CourseSummary[]> {

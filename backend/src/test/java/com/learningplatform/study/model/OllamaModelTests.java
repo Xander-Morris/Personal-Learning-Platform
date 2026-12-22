@@ -25,6 +25,7 @@ class OllamaModelTests {
     private final AtomicReference<String> received = new AtomicReference<>();
     private HttpServer server;
     private int status = 200;
+    private int failures;
     private String response;
 
     @BeforeEach
@@ -34,7 +35,7 @@ class OllamaModelTests {
             received.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] body = response.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
-            exchange.sendResponseHeaders(status, body.length);
+            exchange.sendResponseHeaders(failures-- > 0 ? 500 : status, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
         });
@@ -71,9 +72,6 @@ class OllamaModelTests {
 
         response = answer("[1]", "stop");
         assertThatThrownBy(() -> model().ask("", "", SCHEMA)).isInstanceOf(BadAnswerException.class);
-
-        status = 500;
-        assertThatThrownBy(() -> model().ask("", "", SCHEMA)).isInstanceOf(BadAnswerException.class);
     }
 
     @Test
@@ -85,6 +83,16 @@ class OllamaModelTests {
         OllamaModel model = model();
         server.stop(0);
         assertThatThrownBy(() -> model.ask("", "", SCHEMA)).isInstanceOf(ModelOfflineException.class);
+    }
+
+    @Test
+    void tellsAModelThatCannotRunFromOneQuestionThatFails() {
+        response = answer("{\\\"names\\\": []}", "stop");
+        failures = 1;
+        assertThatThrownBy(() -> model().ask("", "", SCHEMA)).isInstanceOf(BadAnswerException.class);
+
+        failures = 9;
+        assertThatThrownBy(() -> model().ask("", "", SCHEMA)).isInstanceOf(ModelOfflineException.class);
     }
 
     private OllamaModel model() {

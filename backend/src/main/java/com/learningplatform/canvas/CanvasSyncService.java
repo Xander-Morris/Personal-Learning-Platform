@@ -66,6 +66,9 @@ public class CanvasSyncService {
             throw new AccountGoneException();
         }
         choices.save(userId, request.canvasOrigin(), canvasId, request.included());
+        if (request.included()) {
+            events.publishEvent(new ClassSwitchedOnEvent());
+        }
     }
 
     @Transactional

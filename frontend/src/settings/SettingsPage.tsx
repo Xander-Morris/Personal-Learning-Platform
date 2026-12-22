@@ -48,7 +48,13 @@ function ReadingSettings() {
         when you need that for something else.
       </p>
       <ReadingStatus />
-      {reading.left === 0 && !reading.paused && <p className="mt-4">Everything has been read.</p>}
+      {reading.left === 0 && reading.failed === 0 && !reading.paused && <p className="mt-4">Everything has been read.</p>}
+      {reading.failed > 0 && (
+        <p className="mt-4">
+          {plural(reading.failed, 'item')} couldn’t be read. After the next refresh, the model tries again, up to three
+          times.
+        </p>
+      )}
       {reading.skipped.length > 0 && (
         <details className="mt-4">
           <summary className="cursor-pointer font-medium">
@@ -91,7 +97,7 @@ function Classes() {
   const choices = new Map(canvas.data.choices.filter((choice) => choice.canvasOrigin === origin).map((choice) => [choice.canvasId, choice.included]))
   const ids = new Map(imported.data.map((course) => [course.canvasId, course.id]))
   // Without the extension, only the classes that were read before are known.
-  const known = listed.data ?? (listed.isFetching ? [] : imported.data).map((course) => ({ ...course, current: true }))
+  const known = listed.data ?? (listed.isFetching ? [] : imported.data)
   const rows = known.map(({ canvasId, name, termName, current }): Row => ({
     canvasId, name, termName, included: choices.get(canvasId) ?? current, courseId: ids.get(canvasId) ?? null,
   }))

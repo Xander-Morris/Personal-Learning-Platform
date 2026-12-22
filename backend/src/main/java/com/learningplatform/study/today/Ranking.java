@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,16 +35,21 @@ final class Ranking {
     private static final int OLD_DAYS = 21;
     private static final double LOW_SCORE = 0.75;
 
+    /** A tip or a low score. These bring even a new topic to Review. */
+    private static final int HARD = 3;
+
     /** The key tells one reason from another, so a dismissed topic comes back only for a new one. */
     private record Reason(String key, int strength, String text) {}
 
     private final Snapshot snapshot;
     private final LocalDate today;
     private final Map<UUID, List<Work>> workByTopic = new HashMap<>();
+    private final Set<UUID> finished = new HashSet<>();
 
     private Ranking(Snapshot snapshot, LocalDate today) {
         this.snapshot = snapshot;
         this.today = today;
+        snapshot.work().stream().filter(work -> !isOpen(work)).map(Work::id).forEach(finished::add);
         snapshot.work().forEach(work -> work.topicIds()
                 .forEach(topic -> workByTopic.computeIfAbsent(topic, id -> new ArrayList<>()).add(work)));
     }
@@ -69,7 +75,8 @@ final class Ranking {
             }
             List<Reason> reasons = reviewReasons(topic);
             boolean isNew = topic.taughtOn() != null && daysSince(topic) <= NEW_DAYS;
-            if (isLearnable(topic) && (isNew || reasons.isEmpty())) {
+            boolean isHard = reasons.stream().anyMatch(reason -> reason.strength() >= HARD);
+            if (isLearnable(topic) && !isHard && (isNew || reasons.isEmpty())) {
                 learn.add(topic);
             } else if (!reasons.isEmpty()) {
                 review.put(topic, reasons);
@@ -82,13 +89,16 @@ final class Ranking {
 
     private List<WorkItem> doNext() {
         Map<UUID, Topic> topics = snapshot.topics().stream().collect(Collectors.toMap(Topic::id, topic -> topic));
-        return snapshot.work().stream().filter(this::isOpen)
-                .filter(work -> isBetween(work.dueOn(), 0, DUE_DAYS)
-                        || work.missing() && isBetween(work.dueOn(), -MISSING_DAYS, 0))
-                .sorted(Comparator.comparing(Work::dueAt)
-                        .thenComparing(Work::points, Comparator.nullsLast(Comparator.reverseOrder()))
-                        .thenComparing(Work::name))
-                .limit(MAX_ITEMS)
+        Comparator<Work> order = Comparator.comparing(Work::dueAt)
+                .thenComparing(Work::points, Comparator.nullsLast(Comparator.reverseOrder())).thenComparing(Work::name);
+        List<Work> upcoming = snapshot.work().stream().filter(this::isOpen)
+                .filter(work -> isBetween(work.dueOn(), 0, DUE_DAYS)).sorted(order).limit(MAX_ITEMS).toList();
+        // Old missing work gets the places that are left, or it could hide what is due tomorrow.
+        Stream<Work> missing = snapshot.work().stream().filter(this::isOpen)
+                .filter(work -> work.missing() && isBetween(work.dueOn(), -MISSING_DAYS, -1))
+                .sorted(Comparator.comparing(Work::dueAt).reversed().thenComparing(order))
+                .limit(MAX_ITEMS - upcoming.size());
+        return Stream.concat(missing, upcoming.stream()).sorted(order)
                 .map(work -> workItem(work, work.topicIds().stream().map(topics::get)
                         .sorted(Comparator.comparing(Topic::name)).toList()))
                 .toList();
@@ -192,7 +202,7 @@ final class Ranking {
 
     private Optional<Exam> nextExam(Topic topic) {
         List<Exam> exams = snapshot.exams().getOrDefault(topic.courseId(), List.of());
-        return exams.stream().filter(exam -> isBetween(exam.date(), 0, SOON_DAYS) && covers(exam, exams, topic))
+        return exams.stream().filter(exam -> !finished.contains(exam.assignmentId())).filter(exam -> isBetween(exam.date(), 0, SOON_DAYS) && covers(exam, exams, topic))
                 .min(Comparator.comparing(Exam::date));
     }
 

@@ -72,20 +72,20 @@ erDiagram
 | `topics` | A topic of a class | Holds the saved explanation, and the version it was written for |
 | `topic_sources` | One place where a topic is taught | `pages` lists slides or pages. A topic without any is deleted |
 | `assignment_topics` | A topic that an assignment uses | `assignments.linked_version` shows when to link again |
-| `exams` | An exam date from a text | Exams that are Canvas assignments aren't copied here |
-| `tips`, `tip_topics` | A tip, and the topics it is about | `matched_at` is empty until the model has looked |
+| `exams` | A sentence from a text that dates an exam | The day is worked out when it is used. Exams that are Canvas assignments aren't copied here |
+| `tips`, `tip_topics` | A tip, and the topics it is about | `matched_at` is empty until the model has looked. `on_topic_page` keeps a tip with the topic it was written on |
 | `dismissals` | Something you marked as done or known | `reasons` lists why it was shown then. A new reason brings a topic back |
 | `study_settings` | Whether reading is paused, and the setup steps hidden | No row means neither |
 
 `item_readings.item_id` can point to five different tables, so the database can't check it. The backend deletes rows whose item is gone before each reading.
 
-Column details are in `V3__study_guidance.sql`.
+Column details are in `V3__study_guidance.sql` and `V4__judge_exam_dates_later.sql`.
 
 Flyway also keeps a table named `flyway_schema_history`, which records the changes that have run. Don't edit it.
 
 ## Changing the database
 
-1. Add a file to `backend/src/main/resources/db/migration`, named with the next number: `V4__create_documents.sql`. Note the two underscores.
+1. Add a file to `backend/src/main/resources/db/migration`, named with the next number: `V5__create_documents.sql`. Note the two underscores.
 2. Update the matching Java entity.
 3. Update this page.
 4. Run the backend tests. The backend won't start if the entity and the table don't match.

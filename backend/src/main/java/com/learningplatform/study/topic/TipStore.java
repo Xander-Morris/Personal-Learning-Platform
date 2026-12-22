@@ -20,8 +20,6 @@ import lombok.RequiredArgsConstructor;
 @Repository
 @RequiredArgsConstructor
 class TipStore {
-    /** Keeps the question well inside what the model can read at once. */
-
     private final JdbcClient jdbc;
     private final Clock clock;
 
@@ -64,22 +62,26 @@ class TipStore {
         }
         Timestamp now = now();
         Optional<UUID> id = jdbc.sql("""
-                INSERT INTO tips (id, user_id, text, matched_at, created_at)
-                SELECT gen_random_uuid(), id, :text, CAST(:matched AS TIMESTAMPTZ), :now FROM users WHERE id = :user
+                INSERT INTO tips (id, user_id, text, matched_at, created_at, on_topic_page)
+                SELECT gen_random_uuid(), id, :text, CAST(:matched AS TIMESTAMPTZ), :now, :placed FROM users WHERE id = :user
                 RETURNING id
                 """).param("text", text).param("matched", topicId == null ? null : now).param("now", now)
-                .param("user", userId).query(UUID.class).optional();
+                .param("placed", topicId != null).param("user", userId).query(UUID.class).optional();
         if (id.isPresent() && topicId != null) {
             link(id.get(), List.of(topicId));
         }
         return id;
     }
 
-    /** A tip without topics is looked at again, because its new text may fit one. */
+    /** The new text may be about something else, unless the tip was written on a topic's page. */
+    @Transactional
     boolean changeText(UUID userId, UUID id, String text) {
+        jdbc.sql("""
+                DELETE FROM tip_topics WHERE tip_id IN (
+                  SELECT id FROM tips WHERE id = :id AND user_id = :user AND text <> :text AND NOT on_topic_page)
+                """).param("text", text).param("id", id).param("user", userId).update();
         return jdbc.sql("""
-                UPDATE tips SET text = :text, matched_at = CASE
-                  WHEN EXISTS (SELECT 1 FROM tip_topics WHERE tip_id = tips.id) THEN matched_at END
+                UPDATE tips SET text = :text, matched_at = CASE WHEN text = :text OR on_topic_page THEN matched_at END
                 WHERE id = :id AND user_id = :user
                 """).param("text", text).param("id", id).param("user", userId).update() > 0;
     }

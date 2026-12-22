@@ -1,8 +1,6 @@
 package com.learningplatform.study.map;
 
 import java.io.IOException;
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +38,6 @@ public class ReadingWorker {
     private final AssignmentLinker linker;
     private final TipMatcher tips;
     private final Material material;
-    private final Clock clock;
     private volatile boolean offline;
 
     /** Reads until nothing is left, reading is paused, or Ollama can't be reached. */
@@ -73,7 +70,10 @@ public class ReadingWorker {
             readPieces(item);
         } catch (ModelOfflineException e) {
             throw e;
-        } catch (IOException | RuntimeException e) {
+        } catch (PausedException e) {
+            // Nothing is saved, so it is still the next item.
+        } catch (IOException | RuntimeException | LinkageError | VirtualMachineError e) {
+            // A strange file can also run out of memory, or need a part of the Office library that isn't there.
             log.warn("An item of kind {} couldn't be read: {}", item.kind(), e.toString());
             store.saveFailure(item);
         }
@@ -88,9 +88,7 @@ public class ReadingWorker {
         List<FoundTopic> topics = new ArrayList<>();
         List<FoundExam> exams = new ArrayList<>();
         for (Piece piece : pieces) {
-            if (store.isPaused(item.userId())) {
-                return;
-            }
+            stopWhenPaused(item.userId());
             if (item.kind().hasTopics()) {
                 topics.addAll(reader.topics(item.title(), piece));
             } else {
@@ -98,18 +96,7 @@ public class ReadingWorker {
             }
             offline = false;
         }
-        store.save(item, merge(item, topics), dated(item, exams));
-    }
-
-    private List<DatedExam> dated(Item item, List<FoundExam> exams) {
-        StudyStore.Term term = store.term(item.courseId());
-        if (term.startsAt() == null || term.endsAt() == null) {
-            return List.of();
-        }
-        LocalDate start = LocalDate.ofInstant(term.startsAt().toInstant(), clock.getZone());
-        LocalDate end = LocalDate.ofInstant(term.endsAt().toInstant(), clock.getZone());
-        return exams.stream().flatMap(exam -> ExamDates.check(exam.sentence(), start, end)
-                .map(date -> new DatedExam(exam.name(), date, exam.sentence())).stream()).toList();
+        store.save(item, merge(item, topics), exams);
     }
 
     /** Links assignments again when they, or the topics of their class, have changed. */
@@ -120,6 +107,9 @@ public class ReadingWorker {
             if (version.equals(assignment.linkedVersion())) {
                 continue;
             }
+            if (store.isClassPaused(courseId)) {
+                return;
+            }
             try {
                 store.saveLinks(assignment.id(), linker.link(assignment.work(), materials), version);
             } catch (BadAnswerException e) {
@@ -128,10 +118,16 @@ public class ReadingWorker {
         }
     }
 
+    private void stopWhenPaused(UUID userId) {
+        if (store.isPaused(userId)) {
+            throw new PausedException();
+        }
+    }
+
     /** One entry for each topic, under the name that the class already uses for it. */
     private List<FoundTopic> merge(Item item, List<FoundTopic> found) {
         Map<String, String> names = matcher.match(store.topicNames(item.courseId()),
-                found.stream().map(FoundTopic::name).toList());
+                found.stream().map(FoundTopic::name).toList(), () -> stopWhenPaused(item.userId()));
         Map<String, FoundTopic> topics = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (FoundTopic topic : found) {
             String name = names.get(topic.name());

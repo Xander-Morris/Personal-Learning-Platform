@@ -36,6 +36,17 @@ class CourseApiTests extends CourseTest {
     }
 
     @Test
+    void saysWhichClassesAreCurrent() throws Exception {
+        MockHttpSession ada = signUp("ada@example.com");
+        filesNeeded(startSync(ada, "1"), course(true, "", ""));
+        jdbc.update("UPDATE courses SET ends_at = now() + INTERVAL '1 day'");
+        perform(get("/api/courses").session(ada)).andExpect(jsonPath("$[0].current").value(true));
+
+        jdbc.update("UPDATE courses SET ends_at = now() - INTERVAL '1 day'");
+        perform(get("/api/courses").session(ada)).andExpect(jsonPath("$[0].current").value(false));
+    }
+
+    @Test
     void cannotRemoveAnotherAccountsCourse() throws Exception {
         Sync sync = startSync(signUp("ada@example.com"), "1");
         filesNeeded(sync, course(true, "", SLIDES));

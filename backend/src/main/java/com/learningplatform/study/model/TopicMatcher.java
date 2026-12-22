@@ -34,8 +34,11 @@ public class TopicMatcher {
 
     private final LocalModel model;
 
-    /** For each found name, the name to use: that of an existing topic, or one of the found names. */
-    public Map<String, String> match(Collection<String> existing, Collection<String> found) {
+    /**
+     * For each found name, the name to use: that of an existing topic, or one of the found names. What runs before each
+     * question can stop it with an exception.
+     */
+    public Map<String, String> match(Collection<String> existing, Collection<String> found, Runnable beforeEach) {
         List<String> known = existing.stream().distinct().sorted(ORDER).toList();
         Map<String, String> byForm = new HashMap<>();
         known.forEach(name -> byForm.putIfAbsent(form(name), name));
@@ -49,6 +52,7 @@ public class TopicMatcher {
         }
         for (List<String> part : parts(known, LocalModel.MAX_NAMES)) {
             for (List<String> batch : parts(unknown, AT_ONCE)) {
+                beforeEach.run();
                 Map<String, String> same = ask(part, batch);
                 same.forEach((name, topic) -> byForm.put(form(name), topic));
                 unknown.removeAll(same.keySet());

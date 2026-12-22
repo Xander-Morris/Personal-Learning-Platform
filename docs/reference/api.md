@@ -26,7 +26,7 @@ All of these need a login, and only reach your own classes.
 
 | Request | Success |
 |---|---|
-| `GET /api/courses` | `200`: your classes, without their contents |
+| `GET /api/courses` | `200`: your classes, without their contents. `current` says whether one gives suggestions now |
 | `DELETE /api/courses/{id}` | `204`: the class and its files are gone from this site, but not from Canvas |
 
 ## Study guidance
@@ -44,7 +44,7 @@ All of these need a login, and only reach your own data. [What it means](../feat
 | `POST /api/tips` | JSON: `text`, and `topicId` if it is about one topic | `201`: `id` |
 | `PATCH /api/tips/{id}` | JSON: `text`, `sorted`, either or both | `204` |
 | `DELETE /api/tips/{id}` | None | `204` |
-| `GET /api/reading` | None | `200`: `left`, `skipped`, `paused`, `offline` |
+| `GET /api/reading` | None | `200`: `left`, `failed`, `skipped`, `paused`, `offline` |
 | `PUT /api/reading/paused` | JSON: `paused` | `204`. With `false`, reading also tries again if Ollama was off. |
 
 A tip with `matched: false` is still waiting for the model. With `matched: true` and no `topics`, the model found none.
